@@ -1,0 +1,1165 @@
+import { Capacitor } from '@capacitor/core';
+import { AIAnalysis, FreelanceJob } from '../types';
+import {
+  ActiveCustomLLM,
+  getOrderedVaultCandidates,
+  readStoredCustomLLM,
+  switchActiveKeyOrModel,
+} from '../utils/customLLMClient';
+import { categoryPromptList } from '../../shared/taxonomy';
+import { parseJsonLooseShared, stripReasoningBlocks } from '../../shared/artifactExtractor';
+import { apiFetch } from '../utils/apiFetch';
+
+export interface DiscoveredClientModel {
+  id: string;
+  name: string;
+  isFree: boolean;
+  contextLength?: number;
+  description?: string;
+}
+
+export interface ClientDiagnosticStep {
+  id: 'url' | 'models' | 'chat' | 'json';
+  title: string;
+  status: 'pass' | 'warn' | 'fail' | 'skipped';
+  latencyMs: number;
+  httpStatus?: number;
+  summary: string;
+  detail?: string;
+}
+
+export interface ClientDiagnosticReport {
+  ok: boolean;
+  transport: 'browser_direct' | 'server_relay';
+  detectedProvider: string;
+  resolvedEndpoint: string;
+  resolvedModel: string;
+  totalLatencyMs: number;
+  discoveredModelsCount: number;
+  freeModelsCount: number;
+  sampleModels: DiscoveredClientModel[];
+  replyPreview?: string;
+  resolvedIps?: string[];
+  ssrfBlocked?: boolean;
+  corsSuspected?: boolean;
+  diagnosisCode:
+    | 'HEALTHY'
+    | 'PARTIAL_NO_JSON_MODE'
+    | 'AUTH_ERROR'
+    | 'MODEL_NOT_FOUND'
+    | 'RATE_LIMITED'
+    | 'TIMEOUT'
+    | 'CORS_OR_NETWORK'
+    | 'NETWORK_ERROR'
+    | 'BAD_ENDPOINT';
+  diagnosisSummary: string;
+  remediation: string[];
+  steps: ClientDiagnosticStep[];
+}
+
+const PROVIDER_DEFAULTS: Record<string, { endpoint: string; defaultModel: string }> = {
+  openrouter: {
+    endpoint: 'https://openrouter.ai/api/v1',
+    defaultModel: 'openrouter/free',
+  },
+  groq: {
+    endpoint: 'https://api.groq.com/openai/v1',
+    defaultModel: 'llama-3.3-70b-versatile',
+  },
+  gemini: {
+    endpoint: 'https://generativelanguage.googleapis.com/v1beta',
+    defaultModel: 'gemini-4-hydrogen',
+  },
+  openai: {
+    endpoint: 'https://api.openai.com/v1',
+    defaultModel: 'gpt-4o-mini',
+  },
+  ollama: {
+    endpoint: 'http://localhost:11434/v1',
+    defaultModel: 'llama3.2',
+  },
+  custom: {
+    endpoint: 'https://api.deepseek.com/v1',
+    defaultModel: 'deepseek-chat',
+  },
+};
+
+export function hasConfiguredBrowserKey(): boolean {
+  return Boolean(readStoredCustomLLM()?.apiKey?.trim());
+}
+
+export function isNativeAndroidApp(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
+
+export function isStandaloneClientMode(): boolean {
+  if (isNativeAndroidApp()) return true;
+  if (typeof window === 'undefined') return false;
+  const proto = window.location.protocol;
+  if (proto === 'file:' || proto === 'content:' || !window.location.host) return true;
+  const host = window.location.hostname || '';
+  if (host.endsWith('.github.io') || host.endsWith('.pages.dev') || host.endsWith('.netlify.app')) {
+    return true;
+  }
+  return Boolean((window as any).__KONKLANCER_STANDALONE__);
+}
+
+/** Direct browser-to-provider request with timeout protection. */
+async function smartFetchLLM(
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string },
+  timeoutMs = 45_000,
+): Promise<Response> {
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(timeoutMs)
+      : undefined;
+
+  return fetch(url, {
+    method: init.method || 'GET',
+    headers: init.headers || {},
+    ...(init.body !== undefined ? { body: init.body } : {}),
+    ...(signal ? { signal } : {}),
+  });
+}
+
+export function detectProviderClient(endpoint?: string, explicitProvider?: string, apiKey?: string): string {
+  const ep = (endpoint || '').trim().toLowerCase();
+  const key = (apiKey || '').trim();
+  if (key.startsWith('AIza')) return 'gemini';
+  if (key.startsWith('gsk_')) return 'groq';
+  if (key.startsWith('sk-or-')) return 'openrouter';
+  if (explicitProvider && explicitProvider !== 'custom') return explicitProvider;
+  if (ep.includes('generativelanguage.googleapis.com')) return 'gemini';
+  if (ep.includes('openrouter.ai')) return 'openrouter';
+  if (ep.includes('api.groq.com')) return 'groq';
+  if (ep.includes('api.openai.com')) return 'openai';
+  if (ep.includes(':11434') || ep.includes('ollama')) return 'ollama';
+  if (ep) return explicitProvider || 'custom';
+  return explicitProvider || 'openrouter';
+}
+
+export function normalizeEndpointBaseClient(endpoint: string): string {
+  let clean = (endpoint || '').trim().replace(/\/+$/, '');
+  if (clean.endsWith('/chat/completions')) clean = clean.slice(0, -'/chat/completions'.length);
+  if (clean.endsWith('/models')) clean = clean.slice(0, -'/models'.length);
+  return clean;
+}
+
+const RETIRED_GEMINI_CLIENT_MODELS = new Set([
+  'gemini-pro',
+  'gemini-flash',
+  'gemini-1.0-pro',
+  'gemini-1.5-flash',
+  'gemini-1.5-flash-8b',
+  'gemini-1.5-pro',
+  'gemini-2.0-flash',
+  'gemini-2.0-flash-exp',
+  'gemini-2.0-flash-lite',
+  'gemini-2.0-flash-thinking',
+  'gemini-2.0-pro',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-pro',
+]);
+
+function isRetiredGeminiClientModel(modelId: string): boolean {
+  const lower = modelId.trim().replace(/^models\//, '').toLowerCase();
+  return (
+    RETIRED_GEMINI_CLIENT_MODELS.has(lower) ||
+    lower.startsWith('gemini-1.') ||
+    lower.startsWith('gemini-2.0-') ||
+    lower.startsWith('gemini-2.5-flash-lite')
+  );
+}
+
+function normalizeGeminiClientModel(rawModel: string): string {
+  const clean = rawModel.trim().replace(/^models\//, '');
+  if (!clean || clean.includes('/') || clean.includes(':free') || !clean.startsWith('gemini')) {
+    return PROVIDER_DEFAULTS.gemini.defaultModel;
+  }
+  if (isRetiredGeminiClientModel(clean)) {
+    return clean.toLowerCase().includes('lite') ? 'gemini-3.5-flash-lite' : 'gemini-4-hydrogen';
+  }
+  return clean;
+}
+
+export function resolveClientLLMConfig(raw?: Partial<ActiveCustomLLM> | null): ActiveCustomLLM | null {
+  const source = raw?.apiKey || raw?.provider === 'ollama' ? raw : readStoredCustomLLM();
+  const rawKey = (source?.apiKey || '').trim();
+  const isOllama = source?.provider === 'ollama' || (source?.endpoint || '').includes(':11434');
+  if (!source || (!rawKey && !isOllama)) return null;
+
+  const provider = detectProviderClient(source.endpoint, source.provider, rawKey);
+  const defaults = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.custom;
+  let endpoint = normalizeEndpointBaseClient(source.endpoint || '') || defaults.endpoint;
+
+  if (
+    provider === 'gemini' &&
+    (endpoint.includes('openrouter.ai') || endpoint.includes('api.groq.com') || endpoint.includes('api.openai.com'))
+  ) {
+    endpoint = defaults.endpoint;
+  } else if (provider === 'groq' && (endpoint.includes('openrouter.ai') || endpoint.includes('googleapis.com'))) {
+    endpoint = defaults.endpoint;
+  } else if (provider === 'openrouter' && (endpoint.includes('api.groq.com') || endpoint.includes('googleapis.com'))) {
+    endpoint = defaults.endpoint;
+  }
+
+  let model = (source.model || defaults.defaultModel).trim();
+  if (provider === 'openrouter' && model.includes('gemini-2.0-')) {
+    model = defaults.defaultModel;
+  }
+  if (provider === 'gemini') {
+    model = normalizeGeminiClientModel(model);
+  } else if (provider === 'groq') {
+    if (!model || model.includes(':free') || model.startsWith('meta-llama/') || model.startsWith('gemini-')) {
+      model = defaults.defaultModel;
+    }
+  }
+
+  return {
+    id: source.id,
+    label: source.label,
+    provider,
+    endpoint,
+    apiKey: rawKey || 'ollama',
+    model: model || defaults.defaultModel,
+  };
+}
+
+export function parseJsonLooseClient<T = unknown>(raw: string): T | null {
+  return parseJsonLooseShared<T>(raw);
+}
+
+async function safeReadError(res: Response): Promise<string> {
+  try {
+    const data: any = await res.json();
+    return data?.error?.message || data?.message || JSON.stringify(data).slice(0, 220);
+  } catch {
+    try {
+      return (await res.text()).slice(0, 220);
+    } catch {
+      return `HTTP ${res.status}`;
+    }
+  }
+}
+
+function isNetworkFailure(err: unknown): boolean {
+  if (!err) return false;
+  if (err instanceof TypeError) return true;
+  const msg = err instanceof Error ? err.message : String(err);
+  return /failed to fetch|networkerror|load failed|fetch failed|econnrefused|enotfound/i.test(msg);
+}
+
+async function executeSingleKeyCall(
+  cfg: ActiveCustomLLM,
+  opts: {
+    prompt: string;
+    systemPrompt?: string;
+    json?: boolean;
+    maxTokens?: number;
+    temperature?: number;
+  },
+): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
+  const maxTokens = opts.maxTokens ?? 4096;
+  const temperature = opts.temperature ?? 0.35;
+
+  if (cfg.provider === 'gemini') {
+    const geminiBase = normalizeEndpointBaseClient(cfg.endpoint) || PROVIDER_DEFAULTS.gemini.endpoint;
+    const primaryModel = normalizeGeminiClientModel(cfg.model);
+    const geminiCandidates = Array.from(
+      new Set([primaryModel, 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']),
+    );
+
+    let lastGeminiErr: Error | null = null;
+    for (let i = 0; i < geminiCandidates.length; i++) {
+      const cleanModel = geminiCandidates[i];
+      const isLast = i === geminiCandidates.length - 1;
+      const url = `${geminiBase}/models/${encodeURIComponent(cleanModel)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      let useJsonMime = Boolean(opts.json);
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const body: Record<string, unknown> = {
+          contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
+          generationConfig: {
+            maxOutputTokens: Math.max(maxTokens, 512),
+            ...(useJsonMime ? { responseMimeType: 'application/json' } : {}),
+          },
+        };
+        if (opts.systemPrompt) {
+          body.systemInstruction = { parts: [{ text: opts.systemPrompt }] };
+        }
+
+        let res: Response;
+        try {
+          res = await smartFetchLLM(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        } catch (err) {
+          throw err instanceof Error ? err : new Error(String(err));
+        }
+
+        if (!res.ok) {
+          const detail = await safeReadError(res);
+          if (
+            res.status === 400 &&
+            useJsonMime &&
+            (detail.toLowerCase().includes('responsemimetype') || detail.toLowerCase().includes('json'))
+          ) {
+            useJsonMime = false;
+            continue;
+          }
+          const err: any = new Error(`خطای Gemini (${res.status}): ${detail}`);
+          err.status = res.status;
+          if (res.status === 401 || res.status === 403) throw err;
+          lastGeminiErr = err;
+          if ((res.status === 429 || res.status === 404 || res.status >= 500) && !isLast) {
+            break; // try next Gemini fallback model
+          }
+          throw err;
+        }
+
+        const data: any = await res.json();
+        const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+        const text = parts
+          .filter((p) => typeof p?.text === 'string' && !p?.thought)
+          .map((p) => p.text)
+          .join('')
+          .trim();
+
+        if (!text) {
+          const err = new Error('پاسخ متنی از مدل Gemini دریافت نشد.');
+          lastGeminiErr = err;
+          if (!isLast) break;
+          throw err;
+        }
+        return { text, model: cleanModel, provider: 'gemini', keyLabel: cfg.label };
+      }
+    }
+    throw lastGeminiErr || new Error('خطا در فراخوانی Gemini');
+  }
+
+  const base = normalizeEndpointBaseClient(cfg.endpoint);
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (cfg.apiKey && cfg.apiKey !== 'no-key') {
+    headers.Authorization = `Bearer ${cfg.apiKey}`;
+  }
+  if (cfg.provider === 'openrouter') {
+    headers['HTTP-Referer'] = 'https://konklancer.app';
+    headers['X-Title'] = 'KonkLancer Studio';
+  }
+
+  const messages: Array<{ role: string; content: string }> = [];
+  if (opts.systemPrompt) {
+    messages.push({ role: 'system', content: opts.systemPrompt });
+  }
+  messages.push({
+    role: 'user',
+    content: opts.json
+      ? `${opts.prompt}\n\n[خروجی را حتماً و فقط به شکل یک شیء JSON معتبر بدون توضیحات اضافی بنویسید]`
+      : opts.prompt,
+  });
+
+  const modelCandidates =
+    cfg.provider === 'openrouter' && (cfg.model.endsWith(':free') || cfg.model === 'openrouter/free')
+      ? Array.from(
+          new Set([
+            cfg.model,
+            'openrouter/free',
+            'meta-llama/llama-3.3-70b-instruct:free',
+            'deepseek/deepseek-r1:free',
+            'deepseek/deepseek-chat:free',
+            'qwen/qwen3-coder:free',
+          ]),
+        )
+      : [cfg.model];
+
+  let lastErr: Error | null = null;
+
+  for (let mIdx = 0; mIdx < modelCandidates.length; mIdx++) {
+    const candidateModel = modelCandidates[mIdx];
+    const isLastCandidate = mIdx === modelCandidates.length - 1;
+    const isReasoning = /r1|reason|qwq|o1|o3|thinking/i.test(candidateModel);
+    const effectiveMaxTokens = Math.max(maxTokens, isReasoning ? 4096 : 1024);
+
+    let sendResponseFormat =
+      Boolean(opts.json) && !candidateModel.endsWith(':free') && candidateModel !== 'openrouter/free';
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let res: Response;
+      try {
+        res = await smartFetchLLM(`${base}/chat/completions`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            model: candidateModel,
+            messages,
+            max_tokens: effectiveMaxTokens,
+            temperature,
+            ...(sendResponseFormat ? { response_format: { type: 'json_object' } } : {}),
+          }),
+        });
+      } catch (err) {
+        if (isNetworkFailure(err)) {
+          throw err instanceof Error ? err : new Error(String(err));
+        }
+        lastErr = err instanceof Error ? err : new Error(String(err));
+        if (!isLastCandidate) break;
+        throw lastErr;
+      }
+
+      if (!res.ok) {
+        const detail = await safeReadError(res);
+        // Automatic 400 response_format recovery: retry without response_format
+        if (
+          res.status === 400 &&
+          sendResponseFormat &&
+          (detail.toLowerCase().includes('response_format') ||
+            detail.toLowerCase().includes('json') ||
+            detail.toLowerCase().includes('support'))
+        ) {
+          sendResponseFormat = false;
+          continue;
+        }
+        const err: any = new Error(`خطای سرویس هوش مصنوعی (${res.status}): ${detail}`);
+        err.status = res.status;
+        if (res.status === 401 || res.status === 403) {
+          throw err;
+        }
+        lastErr = err;
+        if ((res.status === 429 || res.status === 404 || res.status >= 500) && !isLastCandidate) {
+          break;
+        }
+        throw err;
+      }
+
+      const data: any = await res.json();
+      const rawMsg = data?.choices?.[0]?.message;
+      let text =
+        typeof rawMsg?.content === 'string'
+          ? rawMsg.content.trim()
+          : Array.isArray(rawMsg?.content)
+            ? rawMsg.content
+                .map((p: any) => (typeof p === 'string' ? p : p?.text || ''))
+                .join('')
+                .trim()
+            : '';
+
+      if (!text && typeof rawMsg?.reasoning === 'string' && rawMsg.reasoning.trim() && !opts.json) {
+        text = rawMsg.reasoning.trim();
+      }
+
+      if (text) {
+        text = stripReasoningBlocks(text);
+      }
+
+      if (!text) {
+        const err = new Error('پاسخ خالی از مدل هوش مصنوعی دریافت شد.');
+        lastErr = err;
+        if (!isLastCandidate) break;
+        throw err;
+      }
+
+      return { text, model: data?.model || candidateModel, provider: cfg.provider, keyLabel: cfg.label };
+    }
+  }
+
+  throw lastErr || new Error('درخواست مستقیم به provider ناموفق بود.');
+}
+
+async function callServerAIFallback(opts: {
+  prompt: string;
+  systemPrompt?: string;
+  json?: boolean;
+  maxTokens?: number;
+  temperature?: number;
+}): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
+  const res = await apiFetch('/api/ai/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt: opts.prompt,
+      systemPrompt: opts.systemPrompt,
+      json: Boolean(opts.json),
+      maxTokens: opts.maxTokens,
+      temperature: opts.temperature,
+    }),
+  });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !data?.text) {
+    throw new Error(
+      data?.error ||
+        'کلید هوش مصنوعی تنظیم نشده است. از سوییچر مدل یا تنظیمات، کلید شخصی خود را روی همین دستگاه وارد کنید.',
+    );
+  }
+  return {
+    text: String(data.text),
+    model: String(data.model || 'server-ai'),
+    provider: String(data.provider || 'server'),
+  };
+}
+
+/** Direct provider calls using the selected device profile, with seamless server AI fallback when no browser key is stored. */
+export async function callBrowserLLM(opts: {
+  prompt: string;
+  systemPrompt?: string;
+  json?: boolean;
+  maxTokens?: number;
+  temperature?: number;
+  overrideConfig?: Partial<ActiveCustomLLM>;
+}): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
+  const candidates = getOrderedVaultCandidates(opts.overrideConfig)
+    .map((candidate) => resolveClientLLMConfig(candidate))
+    .filter((candidate): candidate is ActiveCustomLLM => Boolean(candidate));
+
+  if (candidates.length === 0) {
+    if (!opts.overrideConfig && !isStandaloneClientMode() && typeof window !== 'undefined') {
+      return callServerAIFallback(opts);
+    }
+    throw new Error('کلید هوش مصنوعی تنظیم نشده است. از سوییچر مدل یا تنظیمات، کلید شخصی خود را روی همین دستگاه وارد کنید.');
+  }
+
+  let lastError: Error | null = null;
+  for (let index = 0; index < candidates.length; index += 1) {
+    const config = candidates[index];
+    try {
+      const result = await executeSingleKeyCall(config, opts);
+      if (index > 0 && config.id && !opts.overrideConfig) switchActiveKeyOrModel(config.id);
+      return result;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+    }
+  }
+
+  throw lastError || new Error('درخواست مستقیم به provider ناموفق بود.');
+}
+
+export async function scanModelsDirect(raw: Partial<ActiveCustomLLM>): Promise<{
+  success: boolean;
+  models: DiscoveredClientModel[];
+  defaultModel?: string;
+  detectedProvider?: string;
+  endpoint?: string;
+  latencyMs?: number;
+  error?: string;
+}> {
+  const cfg = resolveClientLLMConfig(raw);
+  if (!cfg) {
+    return { success: false, models: [], error: 'لطفاً ابتدا کلید API معتبر وارد کنید.' };
+  }
+
+  const start = Date.now();
+  try {
+    if (cfg.provider === 'gemini') {
+      const geminiBase = normalizeEndpointBaseClient(cfg.endpoint) || PROVIDER_DEFAULTS.gemini.endpoint;
+      const res = await smartFetchLLM(
+        `${geminiBase}/models?key=${encodeURIComponent(cfg.apiKey)}`,
+        { method: 'GET' },
+        15_000,
+      );
+      if (!res.ok) {
+        const detail = await safeReadError(res);
+        return { success: false, models: [], error: `خطای کلید Gemini (${res.status}): ${detail}` };
+      }
+      const data: any = await res.json();
+      const models: DiscoveredClientModel[] = (data.models || [])
+        .filter(
+          (m: any) =>
+            (m.supportedGenerationMethods || []).includes('generateContent') &&
+            !isRetiredGeminiClientModel(String(m.name || '')),
+        )
+        .map((m: any) => {
+          const id = String(m.name || '').replace(/^models\//, '');
+          const isFree =
+            id.includes('flash') ||
+            id.includes('lite') ||
+            id.includes('hydrogen') ||
+            id.includes('gemma');
+          return {
+            id,
+            name: `${m.displayName || id}${isFree ? ' [رایگان / Free]' : ''}`,
+            isFree,
+            contextLength: m.inputTokenLimit,
+            description: m.description,
+          };
+        })
+        .sort((a: DiscoveredClientModel, b: DiscoveredClientModel) => Number(b.isFree) - Number(a.isFree));
+
+      const preferred =
+        models.find((m) => m.id === 'gemini-4-hydrogen') ||
+        models.find((m) => m.id === 'gemini-3.5-flash-lite') ||
+        models.find((m) => m.isFree) ||
+        models[0];
+
+      return {
+        success: true,
+        models,
+        defaultModel: preferred?.id || PROVIDER_DEFAULTS.gemini.defaultModel,
+        detectedProvider: 'gemini',
+        endpoint: geminiBase,
+        latencyMs: Date.now() - start,
+      };
+    }
+
+    const headers: Record<string, string> = {};
+    if (cfg.apiKey && cfg.apiKey !== 'no-key' && cfg.apiKey !== 'ollama') {
+      headers.Authorization = `Bearer ${cfg.apiKey}`;
+    }
+
+    const res = await smartFetchLLM(
+      `${normalizeEndpointBaseClient(cfg.endpoint)}/models`,
+      { method: 'GET', headers },
+      15_000,
+    );
+    if (!res.ok) {
+      const detail = await safeReadError(res);
+      return { success: false, models: [], error: `خطا در دریافت لیست مدل‌ها (${res.status}): ${detail}` };
+    }
+
+    const data: any = await res.json();
+    const rawList: any[] = data?.data || (Array.isArray(data) ? data : []);
+    const isOpenRouter = cfg.provider === 'openrouter';
+    const isGroq = cfg.provider === 'groq';
+
+    const models: DiscoveredClientModel[] = rawList
+      .map((m: any) => {
+        const id = typeof m === 'string' ? m : m.id || m.name;
+        const promptPrice = String(m?.pricing?.prompt ?? '1');
+        const completionPrice = String(m?.pricing?.completion ?? '1');
+        const isFree = isOpenRouter
+          ? (promptPrice === '0' && completionPrice === '0') || String(id).endsWith(':free') || id === 'openrouter/free'
+          : isGroq;
+        return {
+          id,
+          name: `${m?.name || id}${isFree ? ' [رایگان / Free]' : ''}`,
+          isFree,
+          contextLength: m?.context_length || m?.context_window,
+          description: m?.description,
+        };
+      })
+      .sort((a, b) => Number(b.isFree) - Number(a.isFree));
+
+    const preferred =
+      models.find((m) => m.isFree && m.id.includes('llama-3.3-70b')) ||
+      models.find((m) => m.isFree && m.id.includes('deepseek')) ||
+      models.find((m) => m.isFree && m.id.includes('qwen')) ||
+      models.find((m) => m.isFree) ||
+      models[0];
+
+    return {
+      success: true,
+      models,
+      defaultModel: preferred?.id || cfg.model,
+      detectedProvider: cfg.provider,
+      endpoint: cfg.endpoint,
+      latencyMs: Date.now() - start,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      models: [],
+      error: `عدم ارتباط با سرویس (${err?.message || err}).`,
+    };
+  }
+}
+
+export async function testConnectionDirect(raw: Partial<ActiveCustomLLM>): Promise<{
+  success: boolean;
+  latencyMs: number;
+  model: string;
+  provider: string;
+  reply: string;
+}> {
+  const start = Date.now();
+  const res = await callBrowserLLM({
+    prompt: 'فقط بنویس: اتصال برقرار شد',
+    maxTokens: 256,
+    temperature: 0.1,
+    overrideConfig: raw,
+  });
+  return {
+    success: true,
+    latencyMs: Date.now() - start,
+    model: res.model,
+    provider: res.provider,
+    reply: res.text,
+  };
+}
+
+/**
+ * Interactive multi-stage browser-direct network diagnostic for custom LLM endpoints.
+ * Pinpoints URL, CORS/network reachability, /models discovery, inference, and JSON compatibility.
+ */
+export async function runClientEndpointDiagnostic(input: {
+  endpoint: string;
+  apiKey?: string;
+  model?: string;
+  provider?: string;
+  runChatTest?: boolean;
+  runJsonTest?: boolean;
+}): Promise<ClientDiagnosticReport> {
+  const totalStart = Date.now();
+  const steps: ClientDiagnosticStep[] = [];
+  const rawEndpoint = normalizeEndpointBaseClient(input.endpoint || '');
+  const detectedProvider = detectProviderClient(rawEndpoint, input.provider, input.apiKey);
+  const defaults = PROVIDER_DEFAULTS[detectedProvider] || PROVIDER_DEFAULTS.custom;
+  const resolvedEndpoint = rawEndpoint || defaults.endpoint;
+  const apiKey = (input.apiKey || '').trim();
+  let resolvedModel = (input.model || '').trim() || defaults.defaultModel;
+
+  // Stage 1: URL & protocol check
+  let parsedUrl: URL | null = null;
+  try {
+    parsedUrl = new URL(resolvedEndpoint);
+    if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+      throw new Error(`پروتکل ${parsedUrl.protocol} پشتیبانی نمی‌شود.`);
+    }
+    const isMixedContent =
+      typeof window !== 'undefined' &&
+      window.location?.protocol === 'https:' &&
+      parsedUrl.protocol === 'http:' &&
+      !['localhost', '127.0.0.1'].includes(parsedUrl.hostname);
+
+    steps.push({
+      id: 'url',
+      title: 'اعتبارسنجی آدرس و پروتکل',
+      status: isMixedContent ? 'warn' : 'pass',
+      latencyMs: 0,
+      summary: isMixedContent
+        ? `هشدار Mixed Content: صفحه با HTTPS باز شده اما آدرس مقصد HTTP است (${resolvedEndpoint})`
+        : `آدرس معتبر (${detectedProvider}) → ${resolvedEndpoint}`,
+    });
+  } catch (err: any) {
+    steps.push({
+      id: 'url',
+      title: 'اعتبارسنجی آدرس و پروتکل',
+      status: 'fail',
+      latencyMs: 0,
+      summary: err?.message || 'فرمت URL نامعتبر است',
+    });
+    return {
+      ok: false,
+      transport: 'browser_direct',
+      detectedProvider,
+      resolvedEndpoint,
+      resolvedModel,
+      totalLatencyMs: Date.now() - totalStart,
+      discoveredModelsCount: 0,
+      freeModelsCount: 0,
+      sampleModels: [],
+      diagnosisCode: 'BAD_ENDPOINT',
+      diagnosisSummary: 'نشانی Endpoint واردشده معتبر نیست.',
+      remediation: ['نشانی را با http:// یا https:// و فرمت کامل بنویسید (مثال: https://api.deepseek.com/v1).'],
+      steps,
+    };
+  }
+
+  // Stage 2: /models discovery
+  const modelsStart = Date.now();
+  let sampleModels: DiscoveredClientModel[] = [];
+  let discoveredModelsCount = 0;
+  let freeModelsCount = 0;
+
+  try {
+    const modelsUrl =
+      detectedProvider === 'gemini'
+        ? `${resolvedEndpoint}/models${apiKey ? `?key=${encodeURIComponent(apiKey)}` : ''}`
+        : `${resolvedEndpoint}/models`;
+    const headers: Record<string, string> = {};
+    if (detectedProvider !== 'gemini' && apiKey && apiKey !== 'no-key' && apiKey !== 'ollama') {
+      headers.Authorization = `Bearer ${apiKey}`;
+    }
+
+    const mRes = await smartFetchLLM(modelsUrl, { method: 'GET', headers }, 12_000);
+    const mLatency = Date.now() - modelsStart;
+
+    if (!mRes.ok) {
+      const detail = await safeReadError(mRes);
+      const isAuth = mRes.status === 401 || mRes.status === 403;
+      steps.push({
+        id: 'models',
+        title: 'دسترسی‌پذیری شبکه و لیست مدل‌ها (/models)',
+        status: isAuth ? 'fail' : 'warn',
+        latencyMs: mLatency,
+        httpStatus: mRes.status,
+        summary: `HTTP ${mRes.status} از ${modelsUrl.split('?')[0]}`,
+        detail: detail || undefined,
+      });
+      if (isAuth && input.runChatTest === false) {
+        return {
+          ok: false,
+          transport: 'browser_direct',
+          detectedProvider,
+          resolvedEndpoint,
+          resolvedModel,
+          totalLatencyMs: Date.now() - totalStart,
+          discoveredModelsCount: 0,
+          freeModelsCount: 0,
+          sampleModels: [],
+          diagnosisCode: 'AUTH_ERROR',
+          diagnosisSummary: `کلید API رد شد (HTTP ${mRes.status}).`,
+          remediation: ['صحت کلید API و هدر احراز هویت را بررسی کنید.'],
+          steps,
+        };
+      }
+    } else {
+      const data: any = await mRes.json();
+      if (detectedProvider === 'gemini') {
+        sampleModels = (data?.models || [])
+          .filter(
+            (m: any) =>
+              (m.supportedGenerationMethods || []).includes('generateContent') &&
+              !isRetiredGeminiClientModel(String(m.name || '')),
+          )
+          .map((m: any) => {
+            const id = String(m.name || '').replace(/^models\//, '');
+            const isFree = id.includes('flash') || id.includes('lite') || id.includes('hydrogen') || id.includes('gemma');
+            return { id, name: `${m.displayName || id}${isFree ? ' [Free]' : ''}`, isFree, contextLength: m.inputTokenLimit };
+          });
+      } else {
+        const rawList: any[] = data?.data || (Array.isArray(data) ? data : []);
+        sampleModels = rawList
+          .map((m: any) => {
+            const id = typeof m === 'string' ? m : m?.id || m?.name || '';
+            const isFree =
+              detectedProvider === 'openrouter'
+                ? String(m?.pricing?.prompt ?? '1') === '0' || String(id).endsWith(':free') || id === 'openrouter/free'
+                : detectedProvider === 'groq';
+            return { id, name: `${m?.name || id}${isFree ? ' [Free]' : ''}`, isFree, contextLength: m?.context_length || m?.context_window };
+          })
+          .filter((m) => Boolean(m.id))
+          .sort((a, b) => Number(b.isFree) - Number(a.isFree));
+      }
+
+      discoveredModelsCount = sampleModels.length;
+      freeModelsCount = sampleModels.filter((m) => m.isFree).length;
+      if (!input.model && sampleModels.length > 0) {
+        resolvedModel =
+          (sampleModels.find((m) => m.id === 'gemini-4-hydrogen') ||
+            sampleModels.find((m) => m.id === 'gemini-3.5-flash-lite') ||
+            sampleModels.find((m) => m.isFree) ||
+            sampleModels[0]).id;
+      }
+
+      steps.push({
+        id: 'models',
+        title: 'دسترسی‌پذیری شبکه و لیست مدل‌ها (/models)',
+        status: 'pass',
+        latencyMs: mLatency,
+        httpStatus: mRes.status,
+        summary: `${discoveredModelsCount} مدل کشف شد (${freeModelsCount} رایگان)`,
+      });
+    }
+  } catch (err: any) {
+    const mLatency = Date.now() - modelsStart;
+    const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+    const corsLikely = isNetworkFailure(err) && !timedOut;
+    steps.push({
+      id: 'models',
+      title: 'دسترسی‌پذیری شبکه و لیست مدل‌ها (/models)',
+      status: 'fail',
+      latencyMs: mLatency,
+      summary: timedOut
+        ? 'Timeout در اتصال از مرورگر'
+        : corsLikely
+          ? 'مرورگر نتوانست متصل شود (احتمال CORS یا فیلترینگ/DNS)'
+          : err?.message || 'خطای شبکه',
+      detail: err?.message || String(err),
+    });
+    return {
+      ok: false,
+      transport: 'browser_direct',
+      detectedProvider,
+      resolvedEndpoint,
+      resolvedModel,
+      totalLatencyMs: Date.now() - totalStart,
+      discoveredModelsCount: 0,
+      freeModelsCount: 0,
+      sampleModels: [],
+      corsSuspected: corsLikely,
+      diagnosisCode: timedOut ? 'TIMEOUT' : corsLikely ? 'CORS_OR_NETWORK' : 'NETWORK_ERROR',
+      diagnosisSummary: timedOut
+        ? 'درخواست از مرورگر به Endpoint با وقفه زمانی مواجه شد.'
+        : 'اتصال مستقیم مرورگر مسدود شد (CORS یا عدم دسترسی شبکه).',
+      remediation: corsLikely
+        ? [
+            'حالت تست «رله سرور» یا «تست دوگانه» را امتحان کنید تا مشخص شود سرور بدون مشکل CORS به این Endpoint می‌رسد یا خیر.',
+            'اگر سرور اختصاصی (vLLM / LM Studio / Ollama) دارید، هدر Access-Control-Allow-Origin: * را فعال کنید.',
+          ]
+        : ['پورت، فایروال و در دسترس بودن سرور را بررسی کنید.'],
+      steps,
+    };
+  }
+
+  // Stage 3: Live Chat Completion
+  let replyPreview = '';
+  if (input.runChatTest !== false) {
+    const chatStart = Date.now();
+    try {
+      const chatRes = await executeSingleKeyCall(
+        {
+          provider: detectedProvider,
+          endpoint: resolvedEndpoint,
+          apiKey: apiKey || (detectedProvider === 'ollama' ? 'ollama' : 'no-key'),
+          model: resolvedModel,
+        },
+        {
+          prompt: 'Reply strictly with: OK',
+          maxTokens: 64,
+          temperature: 0.1,
+        },
+      );
+      replyPreview = chatRes.text.slice(0, 120);
+      resolvedModel = chatRes.model || resolvedModel;
+      steps.push({
+        id: 'chat',
+        title: 'تست زنده استنتاج (Chat Completion)',
+        status: 'pass',
+        latencyMs: Date.now() - chatStart,
+        httpStatus: 200,
+        summary: `مدل ${resolvedModel} پاسخ داد: "${replyPreview}"`,
+      });
+    } catch (err: any) {
+      const chatLatency = Date.now() - chatStart;
+      const status = err?.status;
+      const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+      const corsLikely = isNetworkFailure(err) && !timedOut;
+      steps.push({
+        id: 'chat',
+        title: 'تست زنده استنتاج (Chat Completion)',
+        status: 'fail',
+        latencyMs: chatLatency,
+        httpStatus: status,
+        summary: err?.message || 'خطا در تست استنتاج',
+      });
+      const diagnosisCode =
+        status === 401 || status === 403
+          ? 'AUTH_ERROR'
+          : status === 429
+            ? 'RATE_LIMITED'
+            : status === 404
+              ? 'MODEL_NOT_FOUND'
+              : timedOut
+                ? 'TIMEOUT'
+                : corsLikely
+                  ? 'CORS_OR_NETWORK'
+                  : 'NETWORK_ERROR';
+      return {
+        ok: false,
+        transport: 'browser_direct',
+        detectedProvider,
+        resolvedEndpoint,
+        resolvedModel,
+        totalLatencyMs: Date.now() - totalStart,
+        discoveredModelsCount,
+        freeModelsCount,
+        sampleModels: sampleModels.slice(0, 25),
+        corsSuspected: corsLikely,
+        diagnosisCode,
+        diagnosisSummary: err?.message || 'استنتاج ناموفق بود.',
+        remediation:
+          diagnosisCode === 'MODEL_NOT_FOUND' && sampleModels.length > 0
+            ? [`شناسه مدل "${resolvedModel}" در این سرور پیدا نشد؛ یکی از مدل‌های کشف‌شده مثل "${sampleModels[0].id}" را انتخاب کنید.`]
+            : ['کلید API، نام مدل، یا سیاست CORS سرور مقصد را بررسی کنید.'],
+        steps,
+      };
+    }
+  } else {
+    steps.push({
+      id: 'chat',
+      title: 'تست زنده استنتاج (Chat Completion)',
+      status: 'skipped',
+      latencyMs: 0,
+      summary: 'رد شد',
+    });
+  }
+
+  // Stage 4: JSON Mode test
+  let jsonSupported = true;
+  if (input.runJsonTest !== false && input.runChatTest !== false) {
+    const jsonStart = Date.now();
+    try {
+      const jsonRes = await executeSingleKeyCall(
+        {
+          provider: detectedProvider,
+          endpoint: resolvedEndpoint,
+          apiKey: apiKey || (detectedProvider === 'ollama' ? 'ollama' : 'no-key'),
+          model: resolvedModel,
+        },
+        {
+          prompt: 'Return JSON only: {"status":"ok"}',
+          json: true,
+          maxTokens: 64,
+          temperature: 0,
+        },
+      );
+      const parsed = parseJsonLooseClient(jsonRes.text);
+      if (parsed && typeof parsed === 'object') {
+        steps.push({
+          id: 'json',
+          title: 'سازگاری خروجی ساختاریافته (JSON Mode)',
+          status: 'pass',
+          latencyMs: Date.now() - jsonStart,
+          httpStatus: 200,
+          summary: 'خروجی JSON معتبر دریافت و پارس شد.',
+        });
+      } else {
+        jsonSupported = false;
+        steps.push({
+          id: 'json',
+          title: 'سازگاری خروجی ساختاریافته (JSON Mode)',
+          status: 'warn',
+          latencyMs: Date.now() - jsonStart,
+          httpStatus: 200,
+          summary: 'پاسخ برگشت ولی JSON خالص نبود (موتور بازیابی خودکار از آن پشتیبانی می‌کند).',
+          detail: jsonRes.text.slice(0, 120),
+        });
+      }
+    } catch (err: any) {
+      jsonSupported = false;
+      steps.push({
+        id: 'json',
+        title: 'سازگاری خروجی ساختاریافته (JSON Mode)',
+        status: 'warn',
+        latencyMs: Date.now() - jsonStart,
+        summary: 'حالت JSON بومی پشتیبانی نشد؛ سیستم از بازیابی خودکار متنی استفاده می‌کند.',
+        detail: err?.message,
+      });
+    }
+  } else {
+    steps.push({
+      id: 'json',
+      title: 'سازگاری خروجی ساختاریافته (JSON Mode)',
+      status: 'skipped',
+      latencyMs: 0,
+      summary: 'رد شد',
+    });
+  }
+
+  return {
+    ok: true,
+    transport: 'browser_direct',
+    detectedProvider,
+    resolvedEndpoint,
+    resolvedModel,
+    totalLatencyMs: Date.now() - totalStart,
+    discoveredModelsCount,
+    freeModelsCount,
+    sampleModels: sampleModels.slice(0, 25),
+    replyPreview,
+    diagnosisCode: jsonSupported ? 'HEALTHY' : 'PARTIAL_NO_JSON_MODE',
+    diagnosisSummary: jsonSupported
+      ? `اتصال مستقیم مرورگر به ${resolvedEndpoint} (${resolvedModel}) کاملاً سالم است.`
+      : 'اتصال و استنتاج سالم است؛ خروجی JSON از طریق پارس انعطاف‌پذیر برنامه پشتیبانی می‌شود.',
+    remediation: [],
+    steps,
+  };
+}
+
+export async function analyzeJobDirect(job: FreelanceJob): Promise<AIAnalysis & { model: string }> {
+  const prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری، هوش مصنوعی و اتوماسیون تجاری هستید.
+پروژه فریلنسری زیر از پلتفرم "${job.platform || 'فریلنسری'}" را به شکل عمیق، واقع‌بینانه و مهندسی تحلیل کنید:
+عنوان: ${job.title}
+دسته تشخیص‌داده‌شده: ${job.category}
+توضیحات کامل کارفرما: ${job.description}
+بودجه اعلامی کارفرما: ${job.budgetFormatted || job.budget || 'توافقی / نامشخص'}
+تعداد پیشنهادهای فعلی رقبا: ${job.proposalsCount}
+
+خروجی را دقیقاً در قالب JSON معتبر زیر برگردانید:
+{
+  "automatabilityScore": 92,
+  "recommendedBid": 4200000,
+  "suggestedDuration": "۶ ساعت کاری (تحویل ۲ روزه)",
+  "technicalStack": ["Python 3.11", "FastAPI", "Structured Markdown Spec"],
+  "feasibilityReason": "تحلیل دقیق ۳ خطی به زبان فارسی درباره معماری تحویل سریع با بالاترین کیفیت و کمترین نیاز به جلسات رفت‌وبرگشتی با کارفرما",
+  "riskLevel": "low",
+  "winProbability": "۸۵٪",
+  "suggestedKicker": "قلاب فنی دقیق برای خط اول پیشنهاد (اشاره به یک ریسک یا نکته فنی ظریف در همین پروژه که نشان دهد شما معمار واقعی کار هستید)"
+}`;
+
+  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 1500 });
+  const parsed = parseJsonLooseClient<any>(llm.text) ?? {};
+  const recommendedBid = Number(parsed.recommendedBid) || (job.budget ? Math.round(job.budget * 0.85) : 3500000);
+
+  return {
+    model: llm.model,
+    automatabilityScore: Number(parsed.automatabilityScore) || 90,
+    recommendedBid,
+    recommendedBidFormatted: `${recommendedBid.toLocaleString('fa-IR')} تومان`,
+    suggestedDuration: parsed.suggestedDuration || '۱ الی ۲ روز کاری',
+    technicalStack: Array.isArray(parsed.technicalStack) ? parsed.technicalStack : ['AI Architecture', 'Automation'],
+    feasibilityReason:
+      parsed.feasibilityReason || 'پروژه کاملاً دیجیتال بوده و با معماری ماژولار و مستندات مهندسی قابل تحویل یک‌ضرب است.',
+    riskLevel: parsed.riskLevel === 'high' || parsed.riskLevel === 'medium' ? parsed.riskLevel : 'low',
+    winProbability: parsed.winProbability || '۸۵٪',
+    suggestedKicker: parsed.suggestedKicker || 'ارسال پیش‌طرح معماری و ساختار دقیق خروجی همزمان با ثبت پیشنهاد',
+  };
+}
+
+export async function generateProposalDirect(
+  job: FreelanceJob,
+  tone: string,
+  budget: number,
+): Promise<{ proposal: string; proposedPrice: number; deliveryTime: string; model: string }> {
+  const targetPrice = budget || (job.budget ? Math.round(job.budget * 0.85) : 3500000);
+  const toneInstructionsMap: Record<string, string> = {
+    friendly_expert: 'لحن: متخصص ارشد با تجربه کاری بین‌المللی، خوش‌فکر، شفاف، بدون اغراق و کاملاً مسلط به کار.',
+    direct_urgent: 'لحن: بسیار موجز، نتیجه‌گرا و متمرکز بر تحویل سریع نسخه نهایی و تست‌شده.',
+    technical_detailed: 'لحن: معمار فنی دقیق؛ ذکر صریح ساختار خروجی، استاندارد کیفیت و مستندات تحویل.',
+  };
+
+  const prompt = `شما یک مجری طراز اول در کارلانسر و پونیشا هستید که با ارسال پیشنهادهای فنی دقیق و غیرکلیشه‌ای، بالاترین نرخ برد پروژه را دارد.
+عنوان پروژه: ${job.title}
+شرح پروژه: ${job.description}
+مبلغ پیشنهادی هدف: ${targetPrice} تومان
+${toneInstructionsMap[tone] || toneInstructionsMap.friendly_expert}
+
+قوانین طلایی:
+۱. هرگز از جملات کلیشه‌ای مثل «سلام وقت بخیر پروژه شما را خواندم»، «با کمال میل»، «تضمین ۱۰۰٪» یا «در اسرع وقت» استفاده نکنید.
+۲. در همان جمله اول مستقیماً سراغ اصل مسأله کارفرما بروید و بگویید دقیقاً چه ساختار/راه‌حلی برایش پیاده می‌کنید.
+۳. در ۲-۳ بولت کوتاه بگویید دقیقاً چه فایل‌ها و مستندات تمیز و آماده‌ای تحویل می‌گیرد (تا خیالش راحت شود کار بدون رفت‌وبرگشت فرسایشی جمع می‌شود).
+۴. در پایان یک سؤال فنی هوشمندانه و کوتاه بپرسید که کارفرما را ترغیب کند همین الان چت را با شما باز کند.
+
+خروجی را فقط به صورت JSON برگردانید:
+{
+  "proposal": "متن کامل، خوش‌فرم و آماده کپی پروپوزال فارسی",
+  "proposedPrice": ${targetPrice},
+  "deliveryTime": "۲ روز کاری"
+}`;
+
+  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 1600 });
+  const parsed = parseJsonLooseClient<any>(llm.text) ?? {};
+  return {
+    model: llm.model,
+    proposal: parsed.proposal || stripReasoningBlocks(llm.text),
+    proposedPrice: Number(parsed.proposedPrice) || targetPrice,
+    deliveryTime: parsed.deliveryTime || '۲ روز کاری',
+  };
+}
+
+export async function generateSolutionDirect(
+  job: FreelanceJob,
+): Promise<{ files: Record<string, string>; model: string }> {
+  const { generateEnterpriseDeliverablePackage } = await import('./deliveryEngine');
+  const res = await generateEnterpriseDeliverablePackage(job);
+  return { files: res.files, model: res.model };
+}
+
+export async function categorizeJobDirect(
+  title: string,
+  description: string,
+  tags: string[] = [],
+): Promise<string> {
+  const prompt = `از بین کلیدهای زیر دقیق‌ترین دسته را برای این پروژه انتخاب کن:\n${categoryPromptList()}\nعنوان: ${title}\nتوضیح: ${description}\nفقط JSON برگردان: {"category":"key"}`;
+  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 256, temperature: 0.1 });
+  const parsed = parseJsonLooseClient<any>(llm.text);
+  return parsed?.category || tags[0] || 'other';
+}

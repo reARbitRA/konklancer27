@@ -1,0 +1,836 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0a0a0a;
+  --color-paper: #FFFBF0;
+  --color-paper-2: #F6F0E0;
+  --color-concrete: #E8E6E0;
+  --color-signal: #FFDE03;
+  --color-signal-2: #FF4D00;
+  --color-electric: #0066FF;
+  --color-mint: #00E599;
+  --color-violet: #8B5CF6;
+}
+
+/* ==========================================================================
+   KONKLANCER v4 — NEO-BRUTALIST DESIGN SYSTEM
+   Million-dollar brutalist: raw, blocky, high-contrast, space-saving
+   Every component collapsable/expandable, smooth, eye-catching
+   ========================================================================== */
+
+@layer base {
+  :root {
+    --ink: #0a0a0a;
+    --ink-soft: #1a1a1a;
+    --ink-muted: #4a4a4a;
+    --paper: #FFFBF0;
+    --paper-2: #FFF8E6;
+    --surface: #FFFFFF;
+    --surface-2: #FFFBF0;
+    --concrete: #E8E8E0;
+    --line: #0a0a0a;
+    --border-ink: #0a0a0a;
+    --shadow-ink: #0a0a0a;
+    --line-soft: rgba(10,10,10,0.18);
+    --accent: #FFDE03;
+    --accent-2: #FF4D00;
+    --electric: #0066FF;
+    --mint: #00E599;
+    --violet: #8B5CF6;
+    --danger: #FF3B30;
+    --radius-brutal: 0px;
+    --radius-soft: 8px;
+    --shadow-brutal: 4px 4px 0px 0px #0a0a0a;
+    --shadow-brutal-sm: 2px 2px 0px 0px #0a0a0a;
+    --shadow-brutal-lg: 6px 6px 0px 0px #0a0a0a;
+    --header-h: 64px;
+    --rail-w: 300px;
+    --rail-collapsed: 68px;
+    font-family: 'Vazirmatn', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  :root.dark, html.dark, [data-theme="dark"] {
+    --ink: #F5F5F0;
+    --ink-soft: #D4D4DD;
+    --ink-muted: #A1A1AA;
+    --paper: #0B0B0E;
+    --paper-2: #16161C;
+    --surface: #14141A;
+    --surface-2: #1D1D25;
+    --concrete: #262630;
+    --line: #3A3A48;
+    --border-ink: #3A3A48;
+    --shadow-ink: #000000;
+    --line-soft: rgba(255,255,255,0.16);
+    --accent: #FFDE03;
+    --accent-2: #FF5722;
+    --electric: #3B82F6;
+    --mint: #00E599;
+    --violet: #A78BFA;
+    --shadow-brutal: 4px 4px 0px 0px #000000;
+    --shadow-brutal-sm: 2px 2px 0px 0px #000000;
+    --shadow-brutal-lg: 6px 6px 0px 0px #000000;
+  }
+
+  html, body, #root { min-height: 100%; }
+
+  html {
+    background: var(--paper);
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+
+  html.dark {
+    color-scheme: dark;
+    background: #0B0B0E;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(to right, rgba(10,10,10,0.04) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(10,10,10,0.04) 1px, transparent 1px),
+      radial-gradient(900px 600px at 100% -10%, rgba(255,222,3,0.08), transparent 60%),
+      radial-gradient(700px 500px at -10% 0%, rgba(0,102,255,0.06), transparent 55%);
+    background-size: 24px 24px, 24px 24px, auto, auto;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    overflow-x: hidden;
+  }
+
+  html.dark body {
+    background-color: #0B0B0E;
+    color: #F5F5F0;
+    background-image:
+      linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px),
+      radial-gradient(900px 600px at 100% -10%, rgba(255,222,3,0.05), transparent 60%),
+      radial-gradient(700px 500px at -10% 0%, rgba(59,130,246,0.05), transparent 55%);
+  }
+
+  /* Selection brutal */
+  ::selection {
+    background: var(--accent);
+    color: #0a0a0a;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', 'Vazirmatn', ui-monospace, monospace;
+  }
+
+  /* Scrollbar brutal */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-ink) transparent;
+  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--paper); border-left: 2px solid var(--border-ink); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--border-ink);
+    border: 2px solid var(--paper);
+    border-radius: 0;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ink-soft); }
+}
+
+@layer components {
+  /* ── Brutal surfaces ── */
+  .brutal-card {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2.5px solid var(--border-ink);
+    border-radius: 0;
+    box-shadow: var(--shadow-brutal);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  }
+  .brutal-card:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: var(--shadow-brutal-lg);
+  }
+  .brutal-card--flat {
+    box-shadow: var(--shadow-brutal-sm);
+  }
+  .brutal-card--paper {
+    background: var(--paper);
+  }
+  .brutal-card--accent {
+    background: var(--accent);
+    color: #0a0a0a;
+  }
+  .brutal-card--ink {
+    background: #0a0a0a;
+    color: #FFFBF0;
+    border-color: var(--border-ink);
+  }
+
+  .brutal-panel {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2.5px solid var(--border-ink);
+    border-radius: 0;
+    box-shadow: var(--shadow-brutal);
+    overflow: hidden;
+  }
+
+  .brutal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 2.5px solid var(--border-ink);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .brutal-header--accent { background: var(--accent); color: #0a0a0a; }
+  .brutal-header--ink { background: #0a0a0a; color: #FFFBF0; }
+  .brutal-header--electric { background: var(--electric); color: white; }
+
+  /* ── Brutal buttons ── */
+  .brutal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    height: 40px;
+    padding: 0 1rem;
+    border: 2.5px solid var(--border-ink);
+    border-radius: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    box-shadow: var(--shadow-brutal-sm);
+    transition: transform 0.12s cubic-bezier(0.22,1,0.36,1), box-shadow 0.12s ease, background-color 0.12s ease;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .brutal-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 3px 3px 0px 0px var(--shadow-ink);
+  }
+  .brutal-btn:active {
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0px 0px var(--shadow-ink);
+  }
+  .brutal-btn:disabled { opacity: 0.45; pointer-events: none; }
+
+  .brutal-btn--primary {
+    background: var(--accent);
+    color: #0a0a0a;
+    border-color: #0a0a0a;
+    box-shadow: var(--shadow-brutal);
+  }
+  .brutal-btn--primary:hover { background: #FFE53A; color: #0a0a0a; }
+
+  .brutal-btn--ink {
+    background: #0a0a0a;
+    color: #FFFBF0;
+    border-color: var(--border-ink);
+  }
+  .brutal-btn--ink:hover { background: #1f1f26; color: #FFFBF0; }
+
+  .brutal-btn--electric {
+    background: var(--electric);
+    color: white;
+    border-color: #0a0a0a;
+  }
+
+  .brutal-btn--mint {
+    background: var(--mint);
+    color: #0a0a0a;
+    border-color: #0a0a0a;
+  }
+
+  .brutal-btn--ghost {
+    background: transparent;
+    color: var(--ink);
+    box-shadow: none;
+    border-color: transparent;
+  }
+  .brutal-btn--ghost:hover {
+    background: var(--surface-2);
+    border-color: var(--border-ink);
+    box-shadow: var(--shadow-brutal-sm);
+  }
+
+  .brutal-btn--sm { height: 32px; padding: 0 0.75rem; font-size: 11px; }
+  .brutal-btn--lg { height: 48px; padding: 0 1.5rem; font-size: 14px; }
+
+  .brutal-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border: 2.5px solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-brutal-sm);
+    transition: all 0.12s ease;
+    cursor: pointer;
+  }
+  .brutal-icon-btn:hover { transform: translate(-1px,-1px); box-shadow: 3px 3px 0 var(--shadow-ink); }
+  .brutal-icon-btn:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--shadow-ink); }
+
+  /* ── Brutal inputs ── */
+  .brutal-input {
+    width: 100%;
+    height: 42px;
+    border: 2.5px solid var(--border-ink);
+    background: var(--surface);
+    padding: 0 0.85rem;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    border-radius: 0;
+    box-shadow: var(--shadow-brutal-sm);
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+  }
+  .brutal-input:focus {
+    outline: none;
+    transform: translate(-1px,-1px);
+    box-shadow: 3px 3px 0 var(--shadow-ink);
+    border-color: var(--electric);
+  }
+  .brutal-input::placeholder { color: var(--ink-muted); font-weight: 500; }
+  textarea.brutal-input { height: auto; padding: 0.75rem 0.85rem; line-height: 1.7; }
+
+  .brutal-select {
+    width: 100%;
+    height: 42px;
+    border: 2.5px solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    padding: 0 0.85rem;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    box-shadow: var(--shadow-brutal-sm);
+  }
+
+  /* ── Brutal badges / chips ── */
+  .brutal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    height: 24px;
+    padding: 0 0.6rem;
+    border: 2px solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 0;
+    white-space: nowrap;
+  }
+  .brutal-badge--accent { background: var(--accent); color: #0a0a0a; border-color: #0a0a0a; }
+  .brutal-badge--ink { background: #0a0a0a; color: #FFFBF0; }
+  .brutal-badge--electric { background: var(--electric); color: white; }
+  .brutal-badge--mint { background: var(--mint); color: #0a0a0a; border-color: #0a0a0a; }
+  .brutal-badge--orange { background: var(--accent-2); color: white; }
+  .brutal-badge--violet { background: var(--violet); color: #0a0a0a; }
+
+  .brutal-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 0.5rem;
+    border: 1.5px solid var(--border-ink);
+    background: var(--surface-2);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  /* ── Collapsible brutal ── */
+  .brutal-collapse {
+    border: 2.5px solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-brutal);
+    overflow: hidden;
+  }
+  .brutal-collapse__trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: none;
+    border-bottom: 2.5px solid transparent;
+    font-weight: 900;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-align: right;
+    transition: background 0.15s ease;
+  }
+  .brutal-collapse__trigger:hover { background: var(--surface-2); }
+  .brutal-collapse__trigger[data-open="true"] {
+    background: var(--surface-2);
+    border-bottom-color: var(--border-ink);
+  }
+  .brutal-collapse__content {
+    overflow: hidden;
+  }
+  .brutal-collapse__inner {
+    padding: 1rem;
+    background: var(--surface);
+  }
+
+  /* ── Brutal dividers ── */
+  .brutal-divider { height: 2.5px; background: var(--border-ink); border: none; }
+
+  /* ── Job card brutal ── */
+  .job-brutal {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2.5px solid var(--border-ink);
+    box-shadow: var(--shadow-brutal);
+    transition: transform 0.14s cubic-bezier(0.22,1,0.36,1), box-shadow 0.14s ease, border-color 0.14s ease;
+    overflow: hidden;
+  }
+  .job-brutal:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-brutal-lg);
+  }
+  .job-brutal--prime {
+    background: #FFFEF5;
+    border-color: var(--border-ink);
+    box-shadow: 5px 5px 0px 0px var(--accent), var(--shadow-brutal);
+  }
+  html.dark .job-brutal--prime {
+    background: #1C1B14;
+  }
+  .job-brutal--pinned {
+    background: #F0F0FF;
+    border-color: var(--violet);
+    box-shadow: 5px 5px 0px 0px var(--violet);
+  }
+  html.dark .job-brutal--pinned {
+    background: #1B1928;
+  }
+
+  /* ── Kanban column brutal ── */
+  .kanban-col {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2.5px solid var(--border-ink);
+    box-shadow: var(--shadow-brutal);
+    display: flex;
+    flex-direction: column;
+    min-height: 520px;
+  }
+  .kanban-col__head {
+    padding: 0.85rem 0.9rem;
+    border-bottom: 2.5px solid var(--border-ink);
+    background: var(--surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .kanban-col--new .kanban-col__head { background: var(--accent); color: #0a0a0a; }
+  .kanban-col--bidded .kanban-col__head { background: #FFE4CC; color: #0a0a0a; }
+  .kanban-col--progress .kanban-col__head { background: var(--electric); color: white; }
+  .kanban-col--ready .kanban-col__head { background: var(--mint); color: #0a0a0a; }
+  .kanban-col--done .kanban-col__head { background: #0a0a0a; color: #FFFBF0; }
+
+  /* ── Brutal nav tab ── */
+  .brutal-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    border: 2.5px solid transparent;
+    background: transparent;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.12s ease;
+    white-space: nowrap;
+  }
+  .brutal-tab:hover { background: var(--surface); border-color: var(--border-ink); box-shadow: var(--shadow-brutal-sm); }
+  .brutal-tab[data-active="true"] {
+    background: #0a0a0a;
+    color: #FFFBF0;
+    border-color: var(--border-ink);
+    box-shadow: var(--shadow-brutal-sm);
+  }
+
+  /* ── Grid pattern overlay ── */
+  .grid-brutal {
+    background-image:
+      linear-gradient(to right, rgba(10,10,10,0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(10,10,10,0.06) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* ── Motion ── */
+  @keyframes brutal-slide-down {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes brutal-pop {
+    from { opacity: 0; transform: scale(0.96) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes brutal-shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  @keyframes brutal-pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  .animate-brutal-in { animation: brutal-pop 0.22s cubic-bezier(0.16,1,0.3,1) both; }
+  .animate-slide-down { animation: brutal-slide-down 0.2s ease-out both; }
+
+  /* ── Ticker ── */
+  .brutal-ticker {
+    background: #0a0a0a;
+    color: #FFFBF0;
+    border-top: 2.5px solid var(--border-ink);
+    border-bottom: 2.5px solid var(--border-ink);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .brutal-ticker__track {
+    display: inline-flex;
+    animation: ticker-scroll 30s linear infinite;
+  }
+  @keyframes ticker-scroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* ── Tooltip brutal ── */
+  .brutal-tooltip {
+    background: #0a0a0a;
+    color: #FFFBF0;
+    border: 2px solid var(--border-ink);
+    padding: 0.5rem 0.75rem;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: var(--shadow-brutal-sm);
+  }
+
+  /* ── Code surface brutal ── */
+  .code-brutal {
+    background: #0A0A0A;
+    color: #F5F5F0;
+    border: 2.5px solid var(--border-ink);
+    box-shadow: var(--shadow-brutal);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .code-brutal__bar {
+    background: var(--accent);
+    color: #0a0a0a;
+    border-bottom: 2.5px solid #0a0a0a;
+    padding: 0.5rem 0.75rem;
+    font-weight: 800;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* ── Brutal scrollbar for panels ── */
+  .brutal-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-ink) var(--surface);
+  }
+
+  /* ── Brutal stat block ── */
+  .stat-brutal {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2.5px solid var(--border-ink);
+    box-shadow: var(--shadow-brutal);
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .stat-brutal--accent { background: var(--accent); color: #0a0a0a; border-color: #0a0a0a; }
+  .stat-brutal--ink { background: #0a0a0a; color: #FFFBF0; }
+  .stat-brutal--electric { background: var(--electric); color: white; border-color: #0a0a0a; }
+
+  /* ── Field groups ── */
+  .field-group {
+    border: 2.5px solid var(--border-ink);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-brutal-sm);
+    overflow: hidden;
+  }
+  .field-group__label {
+    display: block;
+    padding: 0.5rem 0.75rem;
+    background: #0a0a0a;
+    color: #FFFBF0;
+    font-size: 10px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ── Mobile bottom nav brutal ── */
+  .brutal-mobile-nav {
+    background: var(--surface);
+    color: var(--ink);
+    border-top: 3px solid var(--border-ink);
+    box-shadow: 0 -4px 0 0 var(--shadow-ink);
+  }
+
+  /* ── Brutal switch ── */
+  .brutal-switch {
+    width: 48px;
+    height: 26px;
+    border: 2.5px solid var(--border-ink);
+    background: var(--surface);
+    position: relative;
+    cursor: pointer;
+    box-shadow: var(--shadow-brutal-sm);
+    transition: all 0.15s ease;
+  }
+  .brutal-switch[data-on="true"] { background: var(--accent); }
+  .brutal-switch__knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: var(--ink);
+    transition: transform 0.15s ease;
+  }
+  .brutal-switch[data-on="true"] .brutal-switch__knob {
+    transform: translateX(22px);
+    background: #0a0a0a;
+  }
+}
+
+/* ==========================================================================
+   DARK MODE UTILITY ADAPTATIONS
+   Keeps neo-brutalist sharp borders & bold accent chips legible in low light.
+   ========================================================================== */
+html.dark .bg-white { background-color: #14141A; }
+html.dark .bg-white\/80 { background-color: rgba(20, 20, 26, 0.92); }
+html.dark .bg-white\/50 { background-color: rgba(29, 29, 37, 0.72); }
+html.dark .bg-\[\#FFFBF0\] { background-color: #1B1B23; }
+html.dark .bg-\[\#FFF4CC\] { background-color: #2A2516; }
+html.dark .bg-\[\#E8E6E0\] { background-color: #24242E; }
+html.dark .bg-\[\#FFDE03\],
+html.dark .bg-\[\#00E599\],
+html.dark .bg-\[\#00C584\],
+html.dark .bg-\[\#FFE4CC\] {
+  color: #0a0a0a;
+}
+html.dark .bg-\[\#FFDE03\] *,
+html.dark .bg-\[\#00E599\] *,
+html.dark .bg-\[\#00C584\] *,
+html.dark .bg-\[\#FFE4CC\] * {
+  color: inherit;
+}
+html.dark .text-black,
+html.dark .text-\[\#0a0a0a\],
+html.dark .text-\[\#1a1a1a\],
+html.dark .text-\[\#222\] {
+  color: #F5F5F0;
+}
+html.dark .text-black\/70,
+html.dark .text-black\/80 {
+  color: #C4C4D4;
+}
+html.dark .text-\[\#333\],
+html.dark .text-\[\#333333\],
+html.dark .text-\[\#4a4a4a\],
+html.dark .text-\[\#555\],
+html.dark .text-\[\#666\],
+html.dark .text-\[\#6b6b6b\],
+html.dark .text-\[\#6B6B6B\],
+html.dark .text-\[\#777\] {
+  color: #B4B4C2;
+}
+html.dark .text-\[\#00875A\] { color: #00E599; }
+html.dark .text-\[\#C1121F\] { color: #FF7B72; }
+html.dark .text-\[\#0066FF\] { color: #60A5FA; }
+html.dark .text-\[\#9a6500\] { color: #FFDE03; }
+html.dark .border-black,
+html.dark .border-\[\#0a0a0a\] {
+  border-color: #3D3D4A;
+}
+html.dark .bg-black {
+  background-color: #08080A;
+  color: #FFFBF0;
+}
+html.dark .hover\:bg-\[\#FFDE03\]:hover {
+  background-color: #FFDE03;
+  color: #0a0a0a;
+}
+html.dark .hover\:bg-\[\#FFFBF0\]:hover {
+  background-color: #24242E;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   CODE WORKSPACE — brutalist code surface
+   The editor keeps an ink-black canvas (a "terminal block" in the brutalist
+   language) while the chrome around it stays paper/ink. These classes are
+   required by components/workspace/{CodeEditor,highlight}.
+   ========================================================================== */
+@layer components {
+  .code-surface {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 20px;
+    tab-size: 2;
+    white-space: pre;
+    background: #0a0a0a;
+    color: #F5F5F0;
+  }
+  .code-input {
+    color: transparent;
+    caret-color: #FFDE03;
+    white-space: pre;
+    overflow: auto;
+  }
+  .code-input::selection { background: rgba(255, 222, 3, 0.28); }
+  .code-gutter {
+    background: #111111;
+    border-right: 2px solid #2a2a2a;
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 20px;
+    color: #6b6b6b;
+  }
+  .code-gutter .code-gutter__active {
+    background: #FFDE03;
+    color: #0a0a0a;
+    font-weight: 800;
+  }
+
+  /* token colours — brutalist palette */
+  .tok-kw   { color: #FFDE03; font-weight: 700; }
+  .tok-str  { color: #00E599; }
+  .tok-num  { color: #FF8A65; }
+  .tok-com  { color: #6b6b6b; font-style: italic; }
+  .tok-fn   { color: #66B2FF; }
+  .tok-type { color: #C792EA; }
+  .tok-op   { color: #E8E6E0; }
+  .tok-var  { color: #F5F5F0; }
+  .tok-dec  { color: #FF4D00; }
+  .tok-key  { color: #66B2FF; }
+  .tok-tag  { color: #FF4D00; }
+  .tok-attr { color: #FFDE03; }
+  .tok-prop { color: #FFDE03; }
+  .tok-head { color: #FF4D00; font-weight: 800; }
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Touch ergonomics (tablet / phone: coarse pointer)
+   The brutalist layout is deliberately compact — 24–30px pills read well with a
+   mouse but are too small for a thumb. Rather than bloating the design, we grow
+   the *hit area* to ≥34px only on coarse pointers, so the visual density stays
+   identical while taps stop landing on the neighbour control.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media (pointer: coarse) {
+  /* small pill buttons (cards, filters, footer actions) */
+  .brutal-btn--sm {
+    min-height: 34px;
+  }
+
+  /* icon-only controls that ship at 28–30px */
+  button.h-7.w-7,
+  button.h-8.w-8,
+  a.h-7.w-7 {
+    min-height: 34px;
+    min-width: 34px;
+  }
+
+  /* tag / category chips and filter pills (padding-only sizing) */
+  .job-brutal button:not([class*='h-[']),
+  button:not([class*='h-']):not([class*='py-']) {
+    min-height: 30px;
+  }
+
+  /* every padded pill/link acting as a button */
+  button[class*='py-1'],
+  a[class*='py-1'] {
+    min-height: 30px;
+  }
+
+  /* the desktop status bar is a decorative strip — give its buttons a real thumb area */
+  .status-bar {
+    height: 36px;
+  }
+  .status-bar button {
+    min-height: 30px;
+  }
+
+  /* keyboard-only affordances make no sense on a touch screen */
+  .hide-on-touch {
+    display: none !important;
+  }
+
+  /* inputs and selects */
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 34px;
+  }
+
+  /* never let an inline tap target drop below the minimum in modals */
+  [role='dialog'] button {
+    min-height: 32px;
+  }
+}
+
+/* Horizontal overflow safety net: a single mis-sized child must never turn the
+   whole tablet layout into a sideways-scrolling canvas (see visual-audit). */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}

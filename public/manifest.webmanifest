@@ -1,0 +1,21 @@
+{
+  "name": "KonkLancer Studio",
+  "short_name": "KonkLancer",
+  "description": "رادار هوشمند پروژه‌های فریلنسری و استودیوی پیشنهادنویسی هوش مصنوعی",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "dir": "rtl",
+  "lang": "fa-IR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

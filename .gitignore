@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+scanner/out/
+__pycache__/
+.pytest_cache/
+/data/
+release/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties

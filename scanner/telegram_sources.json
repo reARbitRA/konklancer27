@@ -1,0 +1,43 @@
+{
+  "_meta": {
+    "description": "کانال‌ها و فیدهای رسمی تلگرامی فعال در سال ۲۰۲۶ برای پروژه‌های فریلنسری ایران",
+    "checked_at": "2026-10-23",
+    "note": "فقط کانال‌های دارای پست‌های زنده ۲۰۲۶ فعال شده‌اند؛ کانال‌های راکد قدیمی غیرفعال شدند.",
+    "scan_method": "پیش‌نمایش عمومی telegram.me/s/<username> با صفحه‌بندی ?before="
+  },
+  "channels": [
+    {
+      "username": "ponisha_ir",
+      "title": "فید رسمی پروژه‌های جدید پونیشا (با بودجه دقیق و لینک مستقیم سایت)",
+      "url": "https://telegram.me/s/ponisha_ir",
+      "type": "project_feed",
+      "subscribers_seen": "رسمی پونیشا",
+      "last_seen_activity": "2026-10-23 (به‌روزرسانی دقیقه‌ای پروژه‌های جدید با بودجه دقیق تومانی)",
+      "status": "verified_active",
+      "scan_enabled": true,
+      "verification": "تست زنده ۲۰۲۶/۱۰/۲۳: پروژه‌های لحظه‌ای با عنوان 🔴، شرح کامل 🔹، بودجه 💲، هشتگ مهارت و لینک مستقیم ponisha.ir/project/...",
+      "project_signal_ratio": "بسیار بالا"
+    },
+    {
+      "username": "workarc",
+      "title": "فریلنسری مهندسی و نرم‌افزار",
+      "url": "https://telegram.me/s/workarc",
+      "type": "project_feed",
+      "subscribers_seen": "حدود ۱۳٫۷ هزار",
+      "last_seen_activity": "2026-10-23",
+      "status": "likely_active",
+      "scan_enabled": true,
+      "verification": "پروژه‌های جدید ۲۰۲۶ همراه با بودجه",
+      "project_signal_ratio": "متوسط"
+    },
+    {
+      "username": "freelancer_projects",
+      "title": "بانک جامع پروژه (راکد از ۲۰۲۱)",
+      "url": "https://t.me/s/freelancer_projects",
+      "type": "project_feed",
+      "status": "dormant",
+      "scan_enabled": false,
+      "disabled_reason": "آخرین پست کانال مربوط به ۲۰۲۱-۰۹-۱۴ است"
+    }
+  ]
+}
