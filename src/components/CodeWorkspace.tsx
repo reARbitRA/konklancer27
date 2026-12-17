@@ -23,6 +23,7 @@ import {
   Search,
   Save,
   CornerDownLeft,
+  Terminal,
 } from 'lucide-react';
 import { DeliverableBlueprintMode, FreelanceJob } from '../types';
 import {
@@ -42,6 +43,7 @@ import { FileTree } from './workspace/FileTree';
 import { CodeEditor } from './workspace/CodeEditor';
 import { MarkdownView } from './workspace/MarkdownView';
 import { PromptDialog } from './workspace/PromptDialog';
+import { StudioRunnerPanel } from './workspace/StudioRunnerPanel';
 import { buildFileTree, isValidFilePath, renameFileKey, searchInFiles, LANGUAGE_LABEL, languageOf } from './workspace/fileTree';
 
 interface CodeWorkspaceProps {
@@ -92,6 +94,8 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const [cursor, setCursor] = useState({ line: 1, column: 1, selected: 0 });
   const [savedFlash, setSavedFlash] = useState(false);
   const [editedPaths, setEditedPaths] = useState<Set<string>>(() => new Set());
+  const [runnerOpen, setRunnerOpen] = useState(true);
+  const [runnerBadge, setRunnerBadge] = useState<{ passed: boolean; summary: string } | null>(null);
 
   useEffect(() => {
     if (!job) return;
@@ -107,6 +111,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     setRenameTarget(null);
     setDeleteTarget(null);
     setNewFileFolder(null);
+    setRunnerBadge(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.id]);
 
@@ -367,20 +372,43 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
               </button>
 
               {fileNames.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleAudit}
-                  disabled={isGenerating || isAuditing}
-                  className="kl-btn kl-btn--subtle kl-btn--sm"
-                >
-                  {isAuditing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-emerald-500" />}
-                  <span>ممیزی ARBITER</span>
-                  {arbiterScore !== null && (
-                    <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] tabular-nums">
-                      {arbiterScore}/100
-                    </span>
-                  )}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setRunnerOpen((v) => !v)}
+                    aria-pressed={runnerOpen}
+                    className={`kl-btn kl-btn--sm ${runnerOpen ? 'kl-btn--mint' : 'kl-btn--subtle'}`}
+                  >
+                    <Terminal className="w-4 h-4" />
+                    <span>اجرا، تست و دیباگ</span>
+                    {runnerBadge && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md font-mono text-[10.5px] ${
+                          runnerBadge.passed
+                            ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200'
+                            : 'bg-red-500/20 text-red-800 dark:text-red-200'
+                        }`}
+                      >
+                        {runnerBadge.summary}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleAudit}
+                    disabled={isGenerating || isAuditing}
+                    className="kl-btn kl-btn--subtle kl-btn--sm"
+                  >
+                    {isAuditing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-emerald-500" />}
+                    <span>ممیزی ARBITER</span>
+                    {arbiterScore !== null && (
+                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] tabular-nums">
+                        {arbiterScore}/100
+                      </span>
+                    )}
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -480,6 +508,28 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
       {fileNames.length > 0 && (
         <>
+          {runnerOpen && (
+            <StudioRunnerPanel
+              job={job}
+              files={files}
+              onApplyFiles={(nextFiles, changedPaths) => {
+                commit(nextFiles);
+                if (changedPaths && changedPaths.length > 0) {
+                  setEditedPaths((prev) => {
+                    const next = new Set(prev);
+                    changedPaths.forEach((p) => next.add(p));
+                    return next;
+                  });
+                  if (!selectedFile || !nextFiles[selectedFile]) {
+                    setSelectedFile(changedPaths[0]);
+                  }
+                }
+              }}
+              onOpenFileAtLine={(path, line) => openFile(path, line)}
+              onStatusChange={setRunnerBadge}
+            />
+          )}
+
           <BrutalCollapsible title={`خروجی‌های رسمی (${fileNames.length} فایل)`} icon={Archive} defaultOpen={true} storageKey="studio-exports">
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={handleZip} className="kl-btn kl-btn--primary kl-btn--sm">

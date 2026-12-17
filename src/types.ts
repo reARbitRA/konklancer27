@@ -67,6 +67,18 @@ export interface FreelanceJob {
   repoUrl?: string;
 }
 
+export interface AIAnalysisRiskItem {
+  risk: string;
+  mitigation: string;
+}
+
+export interface AIAnalysisPricingStrategy {
+  competitiveBid: number;
+  anchorBid: number;
+  fastTrackBid: number;
+  reasoning: string;
+}
+
 export interface AIAnalysis {
   automatabilityScore: number;
   recommendedBid: number;
@@ -77,6 +89,11 @@ export interface AIAnalysis {
   riskLevel: 'low' | 'medium' | 'high';
   winProbability: string;
   suggestedKicker: string;
+  recommendedArchitecture?: string;
+  hiddenRisks?: AIAnalysisRiskItem[];
+  deliverablesChecklist?: string[];
+  clientQuestions?: string[];
+  pricingStrategy?: AIAnalysisPricingStrategy;
 }
 
 export interface ProposalResult {
@@ -84,6 +101,9 @@ export interface ProposalResult {
   proposedPrice: number;
   proposedPriceFormatted: string;
   deliveryTime: string;
+  hookSentence?: string;
+  followUpMessage?: string;
+  whyThisWins?: string;
 }
 
 export interface ActivityLogItem {

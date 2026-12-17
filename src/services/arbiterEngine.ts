@@ -113,6 +113,46 @@ export function runLocalStaticInspection(files: Record<string, string>): Arbiter
     }
   }
 
+  // بررسی استاب‌ها در فایل‌های JS/TS و اعتبارسنجی JSON
+  const jsTsFiles = Object.entries(files).filter(([name]) => /\.(?:ts|tsx|js|jsx|mjs|cjs)$/i.test(name));
+  for (const [fname, content] of jsTsFiles) {
+    const lines = content.split('\n');
+    lines.forEach((line, idx) => {
+      const trimmed = line.trim();
+      if (
+        trimmed.includes('// TODO') ||
+        trimmed.includes('// FIXME') ||
+        trimmed.includes('// implement here') ||
+        trimmed.includes('/* TODO') ||
+        trimmed.includes('// rest of code') ||
+        trimmed.includes('NotImplementedError')
+      ) {
+        findings.push({
+          severity: 'CRITICAL',
+          file: fname,
+          issue: 'وجود استاب ناتمام یا Placeholder در کد JS/TS',
+          evidence: `Line ${idx + 1}: ${trimmed.slice(0, 60)}`,
+          remediated: false,
+        });
+      }
+    });
+  }
+
+  for (const [fname, content] of Object.entries(files)) {
+    if (!fname.toLowerCase().endsWith('.json')) continue;
+    try {
+      JSON.parse(content);
+    } catch (err: any) {
+      findings.push({
+        severity: 'CRITICAL',
+        file: fname,
+        issue: 'خطای سینتکس در فایل JSON',
+        evidence: err?.message || 'Invalid JSON syntax',
+        remediated: false,
+      });
+    }
+  }
+
   // بررسی وجود راهنمای تحویل کارفرما
   const hasGuide = Object.keys(files).some(k => k.includes('Handover') || k.includes('Guide') || k.toLowerCase().includes('readme'));
   if (!hasGuide) {

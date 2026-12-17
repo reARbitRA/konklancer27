@@ -104,8 +104,11 @@ export function extractArtifactOrJsonFilesShared(rawText: string): Record<string
   const cleanText = stripReasoningBlocks(rawText);
 
   // Note: JS RegExp does NOT support \Z; use (?![\s\S]) for true end-of-string anchor.
-  const artifactRegex =
-    /(?:###?\s*(?:FILE|File|فایل):\s*[`'"]?([a-zA-Z0-9_\-./]+\.[a-zA-Z0-9_]+)[`'"]?|<artifact[^>]*?(?:file|identifier)=["']([a-zA-Z0-9_\-./]+\.[a-zA-Z0-9_]+)["'][^>]*?>)\s*(?:```[a-zA-Z0-9_.-]*[ \t]*\r?\n([\s\S]*?)\r?\n?```|([\s\S]*?)(?=###?\s*(?:FILE|File|فایل):|<artifact|(?![\s\S])))/gi;
+  const filePattern = `(?:[a-zA-Z0-9_\\-./]*[a-zA-Z0-9_]+\\.[a-zA-Z0-9_]+|(?:[a-zA-Z0-9_\\-./]*\\/)?(?:\\.[a-zA-Z0-9_.]+|Dockerfile|Makefile|Procfile|LICENSE|README))`;
+  const artifactRegex = new RegExp(
+    `(?:###?\\s*(?:FILE|File|فایل):\\s*[\`'"]?(${filePattern})[\`'"]?|<artifact[^>]*?(?:file|identifier)=["'](${filePattern})["'][^>]*?>)\\s*(?:\`\`\`[a-zA-Z0-9_.-]*[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?\`\`\`|([\\s\\S]*?)(?=###?\\s*(?:FILE|File|فایل):|<artifact|(?![\\s\\S])))`,
+    'gi',
+  );
 
   let match: RegExpExecArray | null;
   while ((match = artifactRegex.exec(cleanText)) !== null) {
@@ -118,8 +121,10 @@ export function extractArtifactOrJsonFilesShared(rawText: string): Record<string
   }
 
   if (Object.keys(result).length === 0) {
-    const fenceRegex =
-      /```[a-zA-Z0-9_.-]*[:\s]+(?:file=)?["']?([a-zA-Z0-9_\-./]+\.[a-zA-Z0-9_]+)["']?[ \t]*\r?\n([\s\S]*?)\r?\n?```/gi;
+    const fenceRegex = new RegExp(
+      `\`\`\`[a-zA-Z0-9_.-]*[:\\s]+(?:file=)?["']?(${filePattern})["']?[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n?\`\`\``,
+      'gi',
+    );
     while ((match = fenceRegex.exec(cleanText)) !== null) {
       const fileName = match[1].trim();
       const content = match[2].trim();

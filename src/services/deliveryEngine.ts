@@ -148,36 +148,43 @@ export async function generateEnterpriseDeliverablePackage(
   const files: Record<string, string> = {};
   let activeModel = '';
 
-  // ==================== STAGE 1: PRE-AWARD CLIENT PROOF + ARCHITECTURE OVERVIEW ====================
+  const analysisContext = job.aiAnalysis
+    ? `\nتحلیل هوشمند ثبت‌شده قبلی:\n- معماری پیشنهادی: ${job.aiAnalysis.recommendedArchitecture || 'تعیین توسط معمار'}\n- پشته فنی اولیه: ${job.aiAnalysis.technicalStack.join(', ')}\n- ریسک‌های شناسایی‌شده: ${(job.aiAnalysis.hiddenRisks || []).map((r) => `${r.risk} (${r.mitigation})`).join(' | ') || 'ندارد'}\n`
+    : '';
+
+  // ==================== STAGE 1: ARCHITECTURE DECISION RECORD (ADR) + OPTIMAL STACK + ROADMAP ====================
   options?.onProgress?.({
     stage: 1,
     totalStages: 3,
-    label: 'مرحله ۱ از ۳: طراحی «پیش‌طرح فنی برنده پیشنهاد» و کالبدشکافی دقیق نیازمندی‌های کارفرما...',
+    label: 'مرحله ۱ از ۳: انتخاب بهینه‌ترین زبان، کتابخانه‌ها و طراحی معماری مرجع پروژه...',
   });
 
-  const stage1Prompt = `شما معمار ارشد فنی و مشاور برجسته تحویل پروژه‌های سطح اول هستید.
+  const stage1Prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری (Principal Systems Architect) هستید.
+پیش از نوشتن حتی یک خط کد، باید بهترین معماری مهندسی ممکن را متناسب با ذات همین پروژه طراحی کنید.
+
 مشخصات پروژه کارفرما:
 - عنوان پروژه: ${job.title}
-- پلتفرم: ${job.platform} | بودجه اعلامی: ${job.budgetFormatted}
+- پلتفرم: ${job.platform} | دسته‌بندی: ${job.category} | بودجه اعلامی: ${job.budgetFormatted}
 - شرح کامل کارفرما:
 ${job.description}
-${extraNotes}
+${analysisContext}${extraNotes}
 
-یک سند کوتاه، فوق‌العاده حرفه‌ای، دقیق و خیره‌کننده با عنوان «پیش‌طرح فنی و نقشه راه اختصاصی اجرای پروژه» به زبان فارسی روان و مهندسی بنویسید که مجری بتواند:
-هم قبل از استخدام برای جلب اعتماد ۱۰۰٪ کارفرما برایش بفرستد، و هم به عنوان «فصل صفرم (Executive Summary)» بسته تحویل نهایی باشد.
-
+یک سند معماری دقیق و حرفه‌ای با عنوان «پیش‌طرح فنی، انتخاب پشته و نقشه راه معماری پروژه» به زبان فارسی مهندسی بنویسید.
 ساختار الزامی این سند Markdown:
-1. **درک دقیق مسأله و هدف کلیدی کسب‌وکار کارفرما** (بدون هیچ جمله کلیشه‌ای؛ مستقیماً روی نیاز همین پروژه دست بگذارید)
-2. **۳ ریسک/نکته فنی پنهان در این پروژه و راه‌حل مهندسی ما برای هر کدام** (بخش طلایی که کارفرما را شگفت‌زده می‌کند)
-3. **معماری پیشنهادی و ساختار دقیق اقلام قابل تحویل (Deliverables Table)** در قالب جدول Markdown تمیز
-4. **زمان‌بندی فازبندی‌شده و معیارهای تضمین کیفیت و تحویل بدون رفت‌وبرگشت**
+1. **درک دقیق مسأله و هدف کلیدی کسب‌وکار کارفرما** (بدون هیچ جمله کلیشه‌ای؛ مستقیماً روی نیاز واقعی پروژه)
+2. **تصمیم‌گیری معماری و انتخاب بهینه‌ترین پشته فناوری (ADR & Optimal Tech Stack)**:
+   - بهترین زبان برنامه‌نویسی و نسخه دقیق (مثلاً Python 3.11+ یا TypeScript/Node 22 یا HTML5+Tailwind+ES2023 برای پروژه‌های وب) و **دلیل مهندسی انتخاب آن**
+   - مدرن‌ترین و پایدارترین کتابخانه‌ها و الگوهای طراحی (Clean Architecture / Repository / Strategy / Async Pipeline) متناسب با مقیاس پروژه
+   - ساختار پوشه‌ها و فایل‌های پروژه (File Tree دقیق و ماژولار)
+3. **۳ ریسک/چالش فنی پنهان در این پروژه و راه‌حل مهندسی دقیق برای هر کدام**
+4. **جدول دقیق اقلام قابل تحویل (Deliverables) و قراردادهای ورودی/خروجی + استراتژی تست خودکار (Offline-Runnable Tests)**
 
 متن را مستقیم با فرمت Markdown تمیز، خوش‌فرم و کامل بنویسید (بدون بلاک JSON).`;
 
   const res1 = await callBrowserLLM({
     prompt: stage1Prompt,
-    maxTokens: 3000,
-    temperature: 0.35,
+    maxTokens: 3200,
+    temperature: 0.3,
   });
   activeModel = res1.model;
   const stage1Doc = stripReasoningBlocks(res1.text);
@@ -188,10 +195,10 @@ ${extraNotes}
   options?.onProgress?.({
     stage: 2,
     totalStages: 3,
-    label: 'مرحله ۲ از ۳: تدوین «مستند جامع معماری، طراحی سیستم، جداول فنی و جزئیات پیاده‌سازی»...',
+    label: 'مرحله ۲ از ۳: تدوین «مستند جامع معماری، قراردادهای داده، دیاگرام جریان و ماتریس QA»...',
   });
 
-  const stage2Prompt = `بر اساس پروژه زیر و خلاصه معماری مرحله قبل، اکنون **مستند جامع و کامل فنی و مهندسی (Master Technical Specification & Deep Engineering Guide)** را با بالاترین عمق و کیفیت ممکن بنویسید.
+  const stage2Prompt = `بر اساس پروژه زیر و سند معماری مرحله اول، اکنون **مستند جامع مهندسی (Master Technical Specification & Deep Engineering Guide)** را با بالاترین استاندارد طراحی سیستم بنویسید.
 
 عنوان پروژه: ${job.title}
 شرح کارفرما: ${job.description}
@@ -199,35 +206,35 @@ ${extraNotes}
 راهنمای تخصصی این نوع پروژه:
 ${modeSpec}
 
-خلاصه مرحله اول جهت هم‌راستایی کامل:
-${stage1Doc.slice(0, 1800)}
+سند معماری و پشته برگزیده مرحله اول جهت هم‌راستایی ۱۰۰٪:
+${stage1Doc.slice(0, 2200)}
 
 الزامات سخت‌گیرانه کیفیت:
-- این مستند باید به قدری کامل، دقیق، پرجزئیات و ساختاریافته باشد که کارفرما با دیدن آن احساس کند با یک تیم مهندسی تراز اول طرف است.
-- حتماً شامل **دیاگرام معماری / جریان کار با کد Mermaid معتبر** (\`\`\`mermaid ... \`\`\`)، **جداول کامل Markdown**، **فرمول‌ها/قواعد منطقی یا اسکیمای دقیق داده‌ها**، **شرح گام‌به‌گام تمام بخش‌ها**، **موارد مرزی (Edge Cases) و مدیریت خطا**، و **چک‌لیست کنترل کیفیت (QA Acceptance Checklist)** باشد.
+- این مستند باید به قدری دقیق و قابل اتکا باشد که مهندسان بتوانند مستقیماً از روی آن کد بدون باگ تولید کنند.
+- حتماً شامل **دیاگرام معماری / جریان کار با کد Mermaid معتبر** (\`\`\`mermaid ... \`\`\`)، **جداول کامل Markdown**، **قراردادهای دقیق داده‌ها (Schemas / Interfaces / Types)**، **شرح ماژول‌به‌ماژول تمام فایل‌ها**، **مدیریت خطاها و موارد مرزی (Edge Cases)**، و **ماتریس سناریوهای تست (QA Acceptance Checklist)** باشد.
 - هیچ بخشی را خلاصه یا با عبارت «الی آخر / ...» رها نکنید. مستقیماً متن کامل Markdown را تولید کنید.`;
 
   const res2 = await callBrowserLLM({
     prompt: stage2Prompt,
     maxTokens: 5500,
-    temperature: 0.3,
+    temperature: 0.25,
   });
   activeModel = res2.model;
   const stage2Doc = stripReasoningBlocks(res2.text);
   files['01-Master-Technical-Specification.md'] = stage2Doc;
   options?.partialFilesCallback?.({ ...files });
 
-  // ==================== STAGE 3: COMPLETE PRODUCTION ARTIFACTS & CLIENT HANDOVER GUIDE ====================
+  // ==================== STAGE 3: COMPLETE PRODUCTION ARTIFACTS, RUNNABLE TESTS & CLIENT HANDOVER ====================
   options?.onProgress?.({
     stage: 3,
     totalStages: 3,
-    label: 'مرحله ۳ از ۳: تولید فایل‌های اجرایی کامل پروداکشن به سبک کلاود و «راهنمای رسمی تحویل»...',
+    label: 'مرحله ۳ از ۳: تولید سورس‌کد مدرن و بدون باگ مطابق معماری + تست خودکار قابل اجرا + راهنمای تحویل...',
   });
 
   const stage3Prompt = `<role_and_authority>
 You are an Elite Staff Principal Systems Architect and Lead Production Engineer.
-Your code is indistinguishable from top 1% senior engineering staff at Google, Stripe, and Anthropic.
-You produce complete, resilient, enterprise-grade, battle-tested software packages ready for immediate deployment.
+Your code is clean, modern, strongly typed, modular, defensive, and indistinguishable from top 1% senior engineering staff.
+You strictly implement the approved architecture from Stage 1 & Stage 2 using the best-suited language, idiomatic libraries, and zero bugs.
 </role_and_authority>
 
 <task_context>
@@ -236,47 +243,51 @@ You produce complete, resilient, enterprise-grade, battle-tested software packag
 شرح کارفرما:
 ${job.description}
 نوع بسته تحویلی: ${resolvedMode}
-${extraNotes}
+${analysisContext}${extraNotes}
 
-مستند معماری تصویب‌شده در مرحله قبل:
-${res2.text.slice(0, 3000)}
+سند معماری و پشته فناوری تصویب‌شده در مرحله اول:
+${stage1Doc.slice(0, 1800)}
+
+مستند فنی مرحله دوم:
+${stage2Doc.slice(0, 2200)}
 </task_context>
 
-<anthropic_execution_mandates>
-۱. تفکر معماری قبل از کدنویسی (<thinking>):
-ابتدا درون بلوک <thinking> نیازمندی‌های دقیق، قراردادهای ورودی-خروجی، جریان خطا، و وابستگی‌ها را تحلیل کنید.
+<production_execution_mandates>
+۱. تفکر معماری پیش از کدنویسی (<thinking>):
+ابتدا در <thinking> مطمئن شوید ساختار پوشه‌ها، ایمپورت‌های بین‌فایلی، نوع داده‌ها و خطاگیری بین همه فایل‌ها کاملاً سازگار و بدون باگ سینتکسی یا رانتایم است.
 
-۲. قانون سفت‌وسخت عدم استفاده از هرگونه Placeholder یا کد ناقص (ZERO-STUB MANDATE):
-- نوشتن هرگونه عبارتی نظیر \`// TODO\`, \`// implement here\`, \`pass\`, \`# add logic later\`, \`...\` یا \`// rest of code remains the same\` یک نقض بحرانی است.
-- تمام توابع، اعتبارسنجی‌ها، ریجکس‌ها، کلاس‌ها، روت‌ها و هندلرهای خطا باید ۱۰۰٪ به صورت کامل، عملیاتی و بدون نقص پیاده‌سازی شوند.
-- بسته‌های پایتون یا Node باید دارای فایل کامل \`requirements.txt\` (با ورژن‌های دقیق پین‌شده) یا \`package.json\` باشند.
-- فایل تنظیمات نمونه (\`.env.example\` یا \`config.py\`) باید تمام متغیرهای محیطی با توضیحات کامل را در بر داشته باشد.
+۲. تطابق کامل با معماری برگزیده و انتخاب بهینه‌ترین ابزارها:
+- دقیقاً از بهترین زبان و الگوهای مهندسی انتخاب‌شده در مرحله ۱ استفاده کنید (مثلاً Type Hints + Dataclasses/Pydantic در پایتون، ESM/TypeScript تمیز در Node.js، یا HTML5/CSS3/ES2023 مدرن برای رابط‌های کاربری وب).
+- فایل‌ها را ماژولار، خوش‌ساخت، با اعتبارسنجی ورودی، لاگینگ ساختاریافته، و مدیریت خطای کامل بنویسید.
+- تمام ایمپورت‌ها بین فایل‌ها باید واقعی و دقیق باشد؛ هیچ کتابخانه‌ای را بدون ذکر در \`requirements.txt\` یا \`package.json\` ایمپورت نکنید.
 
-۳. فایل تست خودکار و اعتبارسنجی (Self-Verification Suite):
-حتماً یک فایل تست خودکار مستقل و قابل اجرا (مثلاً \`test_verification.py\` یا \`verify_pipeline.py\`) قرار دهید که کارفرما بتواند فوراً صحت کارکرد سیستم را بسنجد.
+۳. قانون مطلق بدون Placeholder (ZERO-STUB MANDATE):
+- نوشتن \`// TODO\`, \`# TODO\`, \`pass\` به جای بدنه تابع، \`...\`, یا \`// rest of code\` ممنوع است. همه توابع و کلاس‌ها باید ۱۰۰٪ پیاده‌سازی شوند.
+- اگر فایل تنظیمات یا نمونه لازم است، \`.env.example\` را با توضیحات کامل بسازید.
 
-۴. سند جامع و شکیل تحویل به کارفرما (\`99-Client-Handover-Guide.md\`):
-یک راهنمای گام‌به‌گام تحویل با بالاترین شأن مهندسی و احترام به کارفرما به زبان فارسی فصیح شامل:
-- خلاصه اجرایی و ویژگی‌های کلیدی تحویل‌شده
-- پیش‌نیازها و دستورات تک‌خطی راه‌اندازی (Setup & Quickstart)
-- سناریوهای تست و راستی‌آزمایی
-- راهنمای عیب‌یابی موارد مرزی (Troubleshooting & FAQ)
-- تعهد پشتیبانی و ارتقای آتی.
+۴. مجموعه تست خودکار واقعی و قابل اجرا بدون وابستگی به اینترنت/کلید پولی (MANDATORY RUNNABLE TESTS):
+- حتماً یک فایل تست خودکار واقعی بسازید که بلافاصله روی سرور یا سیستم کارفرما قابل اجرا و پاس شدن باشد:
+  - برای پایتون: \`tests/test_suite.py\` (یا \`test_suite.py\`) با استفاده از کتابخانه استاندارد \`unittest\` (بدون نیاز به نصب pytest اگر کتابخانه استاندارد کافی است، با داده‌های نمونه واقعی و Mock برای سرویس‌های بیرونی).
+  - برای Node.js/JS: \`test_suite.mjs\` با استفاده از ماژول استاندارد \`node:test\` و \`node:assert/strict\`.
+- از صحت سینتکس و اجراپذیری ۱۰۰٪ کد اصلی و تست‌ها مطمئن شوید.
 
-۵. فرمت خروجی چندفایله (Claude Artifacts Format):
-برای حفظ بی‌نقص کاراکترها و فرمت فایل‌ها، هر فایل را دقیقاً با ساختار زیر صادر کنید:
+۵. سند رسمی تحویل به کارفرما (\`99-Client-Handover-Guide.md\`):
+راهنمای کامل و حرفه‌ای به زبان فارسی شامل خلاصه معماری، پیش‌نیازها، دستورات تک‌خطی اجرا و اجرای تست‌ها، سناریوهای تایید کیفیت و راهنمای عیب‌یابی.
+
+۶. فرمت خروجی چندفایله (Claude Artifacts Format):
+هر فایل را دقیقاً با ساختار زیر صادر کنید تا تمام فایل‌ها بدون خطا استخراج شوند:
 
 ### FILE: path/to/filename.ext
 \`\`\`language
 [کد یا متن ۱۰۰٪ کامل، بدون خلاصه و آماده اجرا]
 \`\`\`
-</anthropic_execution_mandates>`;
+</production_execution_mandates>`;
 
   const res3 = await callBrowserLLM({
     prompt: stage3Prompt,
     json: false,
     maxTokens: 8192,
-    temperature: 0.2,
+    temperature: 0.18,
   });
   activeModel = res3.model;
 
@@ -332,6 +343,128 @@ ${params.currentContent}
     temperature: 0.2,
   });
   return { updatedContent: unwrapRefinedFileContent(res.text, params.fileName), model: res.model };
+}
+
+export interface AutoDebugRunContext {
+  mode: string;
+  command?: string;
+  exitCode?: number | null;
+  stdout?: string;
+  stderr?: string;
+  parsedErrors?: Array<{ file?: string; line?: number; message: string }>;
+}
+
+/**
+ * موتور عیب‌یابی و اصلاح خودکار کدهای استودیو بر اساس لاگ خطای اجرای واقعی یا تست‌های ناموفق
+ */
+export async function autoDebugProjectFiles(params: {
+  job: FreelanceJob;
+  files: Record<string, string>;
+  runResult: AutoDebugRunContext;
+  userNote?: string;
+}): Promise<{
+  patchedFiles: Record<string, string>;
+  changedPaths: string[];
+  summary: string;
+  model: string;
+}> {
+  const codeEntries = Object.entries(params.files).filter(
+    ([name]) => !name.toLowerCase().endsWith('.md'),
+  );
+  const targetEntries = codeEntries.length > 0 ? codeEntries : Object.entries(params.files);
+
+  const errorFileSet = new Set(
+    (params.runResult.parsedErrors || [])
+      .map((e) => e.file)
+      .filter((f): f is string => Boolean(f)),
+  );
+
+  // اولویت با فایل‌های دارای خطا تا درون پنجره توکن کامل بیایند
+  const sortedEntries = [...targetEntries].sort(([a], [b]) => {
+    const aErr = errorFileSet.has(a) ? 0 : 1;
+    const bErr = errorFileSet.has(b) ? 0 : 1;
+    return aErr - bErr || a.localeCompare(b);
+  });
+
+  const filesContext = sortedEntries
+    .map(([name, content]) => {
+      const capped = content.length > 6000 ? `${content.slice(0, 6000)}\n... [truncated]` : content;
+      return `### FILE: ${name}\n\`\`\`\n${capped}\n\`\`\``;
+    })
+    .join('\n\n');
+
+  const errorsBlock =
+    params.runResult.parsedErrors && params.runResult.parsedErrors.length > 0
+      ? params.runResult.parsedErrors
+          .map((e) => `- ${e.file || 'project'}${e.line ? `:${e.line}` : ''}: ${e.message}`)
+          .join('\n')
+      : 'خطای ساختاری یا شکست تست در خروجی زیر مشاهده شد.';
+
+  const prompt = `<role>
+You are a Staff Production Debugging & Reliability Engineer.
+Your mission is to diagnose the exact root cause of the execution/test failure below and output 100% complete, bug-free repaired file(s) so that all syntax checks and unit tests pass cleanly.
+</role>
+
+<failure_telemetry>
+پروژه: ${params.job.title}
+حالت اجرا: ${params.runResult.mode}
+دستور اجراشده: ${params.runResult.command || 'sandbox check'}
+کد خروج (Exit Code): ${params.runResult.exitCode ?? 'unknown'}
+${params.userNote?.trim() ? `یادداشت کاربر: ${params.userNote.trim()}` : ''}
+
+خطاهای استخراج‌شده:
+${errorsBlock}
+
+STDOUT:
+${(params.runResult.stdout || '(empty)').slice(-2500)}
+
+STDERR:
+${(params.runResult.stderr || '(empty)').slice(-2500)}
+</failure_telemetry>
+
+<current_project_files>
+${filesContext}
+</current_project_files>
+
+<repair_rules>
+۱. ابتدا ریشه دقیق خطا (SyntaxError، ImportError، مسیر اشتباه، TypeError، AssertionError یا وابستگی ازقلم‌افتاده) را تشخیص دهید.
+۲. فقط فایل‌هایی را که نیاز به اصلاح دارند (یا اگر تست اشتباه است، خود تست/کد مربوطه را) به صورت ۱۰۰٪ کامل از خط اول تا خط آخر برگردانید. هرگز از \`// rest of code\` یا \`...\` یا \`# TODO\` استفاده نکنید.
+۳. حتماً در ابتدای پاسخ یک خط توضیح کوتاه فارسی با برچسب زیر بنویسید:
+FIX_SUMMARY: [توضیح ۱ تا ۲ خطی علت ریشه‌ای و اصلاح انجام‌شده]
+۴. سپس هر فایل اصلاح‌شده را دقیقاً با این فرمت برگردانید:
+
+### FILE: path/to/filename.ext
+\`\`\`language
+[کل محتوای جدید و اصلاح‌شده فایل]
+\`\`\`
+</repair_rules>`;
+
+  const res = await callBrowserLLM({
+    prompt,
+    json: false,
+    maxTokens: 8192,
+    temperature: 0.15,
+  });
+
+  const cleaned = stripReasoningBlocks(res.text);
+  const summaryMatch = cleaned.match(/FIX_SUMMARY:\s*(.+)/i);
+  const extracted = extractArtifactOrJsonFiles(cleaned);
+  const patchedFiles: Record<string, string> = { ...params.files };
+  const changedPaths: string[] = [];
+
+  for (const [k, v] of Object.entries(extracted)) {
+    if (k && typeof v === 'string' && v.trim() && patchedFiles[k] !== v) {
+      patchedFiles[k] = v;
+      changedPaths.push(k);
+    }
+  }
+
+  return {
+    patchedFiles,
+    changedPaths,
+    summary: summaryMatch?.[1]?.trim() || (changedPaths.length > 0 ? `${changedPaths.length} فایل اصلاح شد.` : 'تغییری استخراج نشد.'),
+    model: res.model,
+  };
 }
 
 function escapeHtml(raw: string): string {

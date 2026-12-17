@@ -1065,83 +1065,213 @@ export async function runClientEndpointDiagnostic(input: {
 }
 
 export async function analyzeJobDirect(job: FreelanceJob): Promise<AIAnalysis & { model: string }> {
-  const prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری، هوش مصنوعی و اتوماسیون تجاری هستید.
-پروژه فریلنسری زیر از پلتفرم "${job.platform || 'فریلنسری'}" را به شکل عمیق، واقع‌بینانه و مهندسی تحلیل کنید:
-عنوان: ${job.title}
-دسته تشخیص‌داده‌شده: ${job.category}
-توضیحات کامل کارفرما: ${job.description}
-بودجه اعلامی کارفرما: ${job.budgetFormatted || job.budget || 'توافقی / نامشخص'}
-تعداد پیشنهادهای فعلی رقبا: ${job.proposalsCount}
+  const baseBudget = job.budget || job.avgBid || 3500000;
+  const competitiveDefault = Math.round(baseBudget * 0.84);
+  const anchorDefault = Math.round(baseBudget * 0.96);
+  const fastTrackDefault = Math.round(baseBudget * 1.12);
 
-خروجی را دقیقاً در قالب JSON معتبر زیر برگردانید:
+  const prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری، هوش مصنوعی و استراتژیست ارشد برنده شدن پروژه‌های فریلنسری هستید.
+پروژه زیر از پلتفرم "${job.platform || 'فریلنسری'}" را به شکل عمیق، فنی، تجاری و غیرکلیشه‌ای کالبدشکافی کنید:
+
+عنوان: ${job.title}
+دسته‌بندی: ${job.category} | تگ‌ها: ${(job.tags || []).join(', ') || 'ندارد'}
+توضیحات کامل کارفرما:
+${job.description}
+
+اطلاعات رقابتی بازار:
+- بودجه اعلامی کارفرما: ${job.budgetFormatted || job.budget || 'نامشخص / توافقی'}
+- تعداد پیشنهادهای ثبت‌شده تا الان: ${job.proposalsCount}
+- میانگین پیشنهاد رقبا: ${job.avgBid ? job.avgBid.toLocaleString('fa-IR') + ' تومان' : 'نامشخص'}
+- امتیاز/سابقه کارفرما: ${job.clientRating || '—'} (${job.clientReviews || 0} نظر)
+
+مأموریت شما:
+۱. بهترین زبان برنامه‌نویسی، معماری و کتابخانه‌های روز (Cutting-edge & Battle-tested) متناسب با همین پروژه را انتخاب کنید و دلیل فنی برتری‌اش را بنویسید.
+۲. ۲ تا ۳ ریسک یا چالش پنهان در متن کارفرما (موارد مرزی، باگ‌های رایج، محدودیت API/شبکه، یا ابهام نیازمندی) و راه‌حل مهندسی دقیق هرکدام را کشف کنید.
+۳. استراتژی قیمت‌گذاری ۳ سطحی (رقابتی برای نرخ برد بالا، استاندارد لنگر، و تحویل فوری VIP) را با توجه به رقابت (${job.proposalsCount} پیشنهاد) محاسبه کنید.
+۴. فهرست دقیق اقلام قابل تحویل (Deliverables) + ۲ تا ۳ سؤال هوشمندانه برای ارسال به کارفرما جهت اثبات تسلط و شروع گفتگو طراحی کنید.
+
+خروجی را دقیقاً در قالب یک شیء JSON معتبر برگردانید (اعداد قیمت به تومان و عدد صحیح باشند):
 {
   "automatabilityScore": 92,
-  "recommendedBid": 4200000,
-  "suggestedDuration": "۶ ساعت کاری (تحویل ۲ روزه)",
-  "technicalStack": ["Python 3.11", "FastAPI", "Structured Markdown Spec"],
-  "feasibilityReason": "تحلیل دقیق ۳ خطی به زبان فارسی درباره معماری تحویل سریع با بالاترین کیفیت و کمترین نیاز به جلسات رفت‌وبرگشتی با کارفرما",
+  "recommendedBid": ${competitiveDefault},
+  "suggestedDuration": "۶ ساعت کاری (تحویل ۱ روزه)",
+  "technicalStack": ["Python 3.11", "FastAPI", "Pydantic v2", "Pytest"],
+  "recommendedArchitecture": "توضیح ۲ تا ۳ خطی دقیق درباره معماری برگزیده (مثلاً Clean Modular Architecture، جداسازی لایه سرویس و آداپتور، مدیریت خطا و تست‌پذیری کامل) و علت انتخاب این استک",
+  "feasibilityReason": "تحلیل عمیق فنی و اقتصادی درباره نقاط قوت اتوماسیون پروژه، بهینگی هزینه و نحوه تحویل بی‌نقص در یک مرحله",
   "riskLevel": "low",
-  "winProbability": "۸۵٪",
-  "suggestedKicker": "قلاب فنی دقیق برای خط اول پیشنهاد (اشاره به یک ریسک یا نکته فنی ظریف در همین پروژه که نشان دهد شما معمار واقعی کار هستید)"
+  "winProbability": "۸۸٪",
+  "suggestedKicker": "جمله قلاب خط اول پروپوزال که مستقیماً روی یک چالش ظریف فنی در همین پروژه دست بگذارد",
+  "hiddenRisks": [
+    { "risk": "نام ریسک پنهان واقعی در این پروژه", "mitigation": "راه‌حل مهندسی دقیق برای پیشگیری" },
+    { "risk": "ریسک دوم مرتبط با داده/API/مقیاس", "mitigation": "الگوی دفاعی و تست مشخص" }
+  ],
+  "deliverablesChecklist": [
+    "مستند معماری و نقشه راه فنی (SRS)",
+    "سورس‌کد ماژولار کامل با تایپ‌بندی و لاگینگ",
+    "سوئیت تست خودکار و راه‌اندازی فوری",
+    "راهنمای استقرار و بهره‌برداری فارسی"
+  ],
+  "clientQuestions": [
+    "سؤال دقیق و فنی اول که نشان دهد کار را از الان معماری کرده‌اید؟",
+    "سؤال دوم درباره یک جزییات کلیدی خروجی یا محدودیت محیط اجرا؟"
+  ],
+  "pricingStrategy": {
+    "competitiveBid": ${competitiveDefault},
+    "anchorBid": ${anchorDefault},
+    "fastTrackBid": ${fastTrackDefault},
+    "reasoning": "علت عددی انتخاب این بازه بر اساس بودجه کارفرما و تعداد رقبا"
+  }
 }`;
 
-  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 1500 });
+  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 2800, temperature: 0.25 });
   const parsed = parseJsonLooseClient<any>(llm.text) ?? {};
-  const recommendedBid = Number(parsed.recommendedBid) || (job.budget ? Math.round(job.budget * 0.85) : 3500000);
+  const recommendedBid = Number(parsed.recommendedBid) || competitiveDefault;
+
+  const hiddenRisks = Array.isArray(parsed.hiddenRisks)
+    ? parsed.hiddenRisks
+        .filter((r: any) => r && (r.risk || r.mitigation))
+        .map((r: any) => ({ risk: String(r.risk || ''), mitigation: String(r.mitigation || '') }))
+    : undefined;
+
+  const deliverablesChecklist = Array.isArray(parsed.deliverablesChecklist)
+    ? parsed.deliverablesChecklist.map((d: any) => String(d)).filter(Boolean)
+    : undefined;
+
+  const clientQuestions = Array.isArray(parsed.clientQuestions)
+    ? parsed.clientQuestions.map((q: any) => String(q)).filter(Boolean)
+    : undefined;
+
+  const pricingStrategy =
+    parsed.pricingStrategy && typeof parsed.pricingStrategy === 'object'
+      ? {
+          competitiveBid: Number(parsed.pricingStrategy.competitiveBid) || recommendedBid,
+          anchorBid: Number(parsed.pricingStrategy.anchorBid) || anchorDefault,
+          fastTrackBid: Number(parsed.pricingStrategy.fastTrackBid) || fastTrackDefault,
+          reasoning: String(parsed.pricingStrategy.reasoning || ''),
+        }
+      : {
+          competitiveBid: recommendedBid,
+          anchorBid: anchorDefault,
+          fastTrackBid: fastTrackDefault,
+          reasoning: 'محاسبه‌شده بر اساس سقف بودجه کارفرما و سطح رقابت فعلی پروژه.',
+        };
 
   return {
     model: llm.model,
-    automatabilityScore: Number(parsed.automatabilityScore) || 90,
+    automatabilityScore: Math.max(0, Math.min(100, Number(parsed.automatabilityScore) || 90)),
     recommendedBid,
     recommendedBidFormatted: `${recommendedBid.toLocaleString('fa-IR')} تومان`,
     suggestedDuration: parsed.suggestedDuration || '۱ الی ۲ روز کاری',
-    technicalStack: Array.isArray(parsed.technicalStack) ? parsed.technicalStack : ['AI Architecture', 'Automation'],
+    technicalStack: Array.isArray(parsed.technicalStack) && parsed.technicalStack.length > 0
+      ? parsed.technicalStack.map(String)
+      : ['Python 3.11', 'Modular Architecture', 'Automated Tests'],
     feasibilityReason:
-      parsed.feasibilityReason || 'پروژه کاملاً دیجیتال بوده و با معماری ماژولار و مستندات مهندسی قابل تحویل یک‌ضرب است.',
+      parsed.feasibilityReason || 'پروژه کاملاً دیجیتال بوده و با معماری ماژولار، تست خودکار و مستندات مهندسی قابل تحویل یک‌ضرب است.',
     riskLevel: parsed.riskLevel === 'high' || parsed.riskLevel === 'medium' ? parsed.riskLevel : 'low',
     winProbability: parsed.winProbability || '۸۵٪',
     suggestedKicker: parsed.suggestedKicker || 'ارسال پیش‌طرح معماری و ساختار دقیق خروجی همزمان با ثبت پیشنهاد',
+    recommendedArchitecture: parsed.recommendedArchitecture ? String(parsed.recommendedArchitecture) : undefined,
+    hiddenRisks,
+    deliverablesChecklist,
+    clientQuestions,
+    pricingStrategy,
   };
+}
+
+export type ProposalTone = 'friendly_expert' | 'architect_consultative' | 'direct_urgent' | 'technical_detailed';
+
+export interface GenerateProposalOptions {
+  includeArchitecturePreview?: boolean;
+  includeDiscoveryQuestion?: boolean;
+  includeDeliverablesList?: boolean;
+  customHighlight?: string;
+  deliveryTime?: string;
 }
 
 export async function generateProposalDirect(
   job: FreelanceJob,
-  tone: string,
+  tone: ProposalTone | string,
   budget: number,
-): Promise<{ proposal: string; proposedPrice: number; deliveryTime: string; model: string }> {
-  const targetPrice = budget || (job.budget ? Math.round(job.budget * 0.85) : 3500000);
+  options?: GenerateProposalOptions,
+): Promise<{
+  proposal: string;
+  proposedPrice: number;
+  deliveryTime: string;
+  model: string;
+  hookSentence?: string;
+  followUpMessage?: string;
+  whyThisWins?: string;
+}> {
+  const targetPrice = budget || job.aiAnalysis?.recommendedBid || (job.budget ? Math.round(job.budget * 0.84) : 3500000);
   const toneInstructionsMap: Record<string, string> = {
-    friendly_expert: 'لحن: متخصص ارشد با تجربه کاری بین‌المللی، خوش‌فکر، شفاف، بدون اغراق و کاملاً مسلط به کار.',
-    direct_urgent: 'لحن: بسیار موجز، نتیجه‌گرا و متمرکز بر تحویل سریع نسخه نهایی و تست‌شده.',
-    technical_detailed: 'لحن: معمار فنی دقیق؛ ذکر صریح ساختار خروجی، استاندارد کیفیت و مستندات تحویل.',
+    friendly_expert: 'لحن: متخصص ارشد با تجربه واقعی پروداکشن، محترمانه، شفاف، متواضع ولی قاطع در کیفیت؛ طوری که کارفرما حس کند یک همکار فنی مطمئن پیدا کرده است.',
+    architect_consultative: 'لحن: معمار راهکار (Solution Architect)؛ شروع با تشخیص دقیق یک نکته/ریسک پنهان فنی و ارائه نقشه راه کوتاه ۲-۳ فازی قبل از شروع کار.',
+    direct_urgent: 'لحن: بسیار موجز، نتیجه‌گرا و سریع؛ متمرکز بر آماده بودن زیرساخت، شروع فوری و تحویل تست‌شده در کمترین زمان.',
+    technical_detailed: 'لحن: دقیق و مهندسی؛ ذکر صریح بهترین زبان و کتابخانه‌ها، مدیریت خطاها، تست خودکار و مستندات تحویل بدون باگ.',
   };
 
-  const prompt = `شما یک مجری طراز اول در کارلانسر و پونیشا هستید که با ارسال پیشنهادهای فنی دقیق و غیرکلیشه‌ای، بالاترین نرخ برد پروژه را دارد.
-عنوان پروژه: ${job.title}
-شرح پروژه: ${job.description}
-مبلغ پیشنهادی هدف: ${targetPrice} تومان
-${toneInstructionsMap[tone] || toneInstructionsMap.friendly_expert}
+  const analysisContext = job.aiAnalysis
+    ? `
+داده‌های تحلیل هوشمند قبلی این پروژه (حتماً از نکات کلیدی آن استفاده کنید):
+- استک پیشنهادی: ${job.aiAnalysis.technicalStack.join(', ')}
+- معماری برگزیده: ${job.aiAnalysis.recommendedArchitecture || job.aiAnalysis.feasibilityReason}
+- قلاب طلایی پیشنهادی: ${job.aiAnalysis.suggestedKicker}
+${job.aiAnalysis.hiddenRisks?.length ? `- ریسک‌های کشف‌شده:\n${job.aiAnalysis.hiddenRisks.map((r) => `  * ${r.risk} ← راه‌حل: ${r.mitigation}`).join('\n')}` : ''}
+${job.aiAnalysis.clientQuestions?.length ? `- پرسش‌های کلیدی:\n${job.aiAnalysis.clientQuestions.map((q) => `  * ${q}`).join('\n')}` : ''}`
+    : '';
 
-قوانین طلایی:
-۱. هرگز از جملات کلیشه‌ای مثل «سلام وقت بخیر پروژه شما را خواندم»، «با کمال میل»، «تضمین ۱۰۰٪» یا «در اسرع وقت» استفاده نکنید.
-۲. در همان جمله اول مستقیماً سراغ اصل مسأله کارفرما بروید و بگویید دقیقاً چه ساختار/راه‌حلی برایش پیاده می‌کنید.
-۳. در ۲-۳ بولت کوتاه بگویید دقیقاً چه فایل‌ها و مستندات تمیز و آماده‌ای تحویل می‌گیرد (تا خیالش راحت شود کار بدون رفت‌وبرگشت فرسایشی جمع می‌شود).
-۴. در پایان یک سؤال فنی هوشمندانه و کوتاه بپرسید که کارفرما را ترغیب کند همین الان چت را با شما باز کند.
+  const opts = {
+    includeArchitecturePreview: options?.includeArchitecturePreview ?? true,
+    includeDiscoveryQuestion: options?.includeDiscoveryQuestion ?? true,
+    includeDeliverablesList: options?.includeDeliverablesList ?? true,
+    customHighlight: options?.customHighlight?.trim() || '',
+    deliveryTime: options?.deliveryTime?.trim() || job.aiAnalysis?.suggestedDuration || '۱ الی ۲ روز کاری',
+  };
 
-خروجی را فقط به صورت JSON برگردانید:
+  const prompt = `شما برترین استراتژیست جذب پروژه و مجری فنی تراز اول در پونیشا و کارلانسر هستید که پروپوزال‌هایش بالاترین نرخ تبدیل (Conversion Rate) به چت و استخدام را دارد.
+
+مشخصات پروژه کارفرما:
+- عنوان: ${job.title}
+- پلتفرم: ${job.platform || 'فریلنسری'} | بودجه کارفرما: ${job.budgetFormatted || 'متغیر'} | رقابت فعلی: ${job.proposalsCount} پیشنهاد
+- شرح پروژه:
+${job.description}
+${analysisContext}
+
+پارامترهای پیشنهاد شما:
+- مبلغ پیشنهادی: ${targetPrice.toLocaleString('fa-IR')} تومان
+- زمان تحویل هدف: ${opts.deliveryTime}
+- ${toneInstructionsMap[tone] || toneInstructionsMap.friendly_expert}
+${opts.customHighlight ? `- نکته/مزیت اختصاصی مجری برای برجسته‌سازی: ${opts.customHighlight}` : ''}
+
+الزامات روان‌شناسی فروش و فنی برای حداکثر کردن شانس برد:
+۱. **خط اول مرگ‌بار (Zero-Fluff Hook)**: هرگز با «سلام وقت بخیر پروژه شما را با دقت خواندم»، «با کمال میل»، «تضمین ۱۰۰٪»، یا «در اسرع وقت» شروع نکنید! در همان جمله اول مستقیماً یک جزییات فنی یا راه‌حل دقیقِ مشکل کارفرما را نام ببرید تا کارفرما در ۳ ثانیه اول بفهمد فقط کپی‌پیست نکرده‌اید.
+۲. ${opts.includeArchitecturePreview ? '**اثبات تسلط معماری**: در ۲ خط کوتاه توضیح دهید با چه زبان/کتابخانه و الگویی این سیستم را بدون باگ و با مدیریت موارد مرزی می‌سازید.' : '**تمرکز بر نتیجه کسب‌وکار**: شفاف بگویید خروجی نهایی چه مشکلی را برای کارفرما حل می‌کند.'}
+۳. ${opts.includeDeliverablesList ? '**تحویل شفاف و بدون رفت‌وبرگشت**: در ۳ بولت تمیز بگویید دقیقاً چه چیزهایی تحویل می‌گیرد (سورس کامل و ماژولار، فایل تست خودکار برای اثبات صحت اجرا، و راهنمای اجرای فارسی).' : '**بازه تحویل شفاف**: دقیقاً زمان و مراحل تحویل را بنویسید.'}
+۴. ${opts.includeDiscoveryQuestion ? '**قلاب گفتگو در انتها**: پیشنهاد را با یک سؤال کوتاه، دقیق و غیرتکراری تمام کنید که کارفرما برای جواب دادنش ناچار شود چت را باز کند.' : '**دعوت مستقیم به اقدام (CTA)**: با یک دعوت محترمانه برای شروع کار پایان دهید.'}
+۵. همچنین یک پیام **پیگیری مودبانه (Follow-up)** ۲ خطی بنویسید تا اگر کارفرما پس از چند ساعت پاسخ نداد، ارسال شود و نرخ بازگشت چت را دوچندان کند.
+
+خروجی را دقیقاً و فقط به صورت یک شیء JSON معتبر برگردانید:
 {
-  "proposal": "متن کامل، خوش‌فرم و آماده کپی پروپوزال فارسی",
+  "hookSentence": "جمله اول قلاب‌دار برای پیش‌نمایش سریع",
+  "proposal": "متن کامل، خوش‌چین، خوانا و آماده کپی‌پیست پروپوزال فارسی (با خط‌شکنی و بولت‌های استاندارد)",
+  "followUpMessage": "متن کوتاه و هوشمندانه برای پیام پیگیری ۲ تا ۴ ساعت بعد",
+  "whyThisWins": "۱ تا ۲ خط توضیح اینکه چرا این ساختار بیشترین شانس جذب کارفرما را دارد",
   "proposedPrice": ${targetPrice},
-  "deliveryTime": "۲ روز کاری"
+  "deliveryTime": "${opts.deliveryTime}"
 }`;
 
-  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 1600 });
+  const llm = await callBrowserLLM({ prompt, json: true, maxTokens: 2400, temperature: 0.35 });
   const parsed = parseJsonLooseClient<any>(llm.text) ?? {};
+  const proposal = parsed.proposal || stripReasoningBlocks(llm.text);
+
   return {
     model: llm.model,
-    proposal: parsed.proposal || stripReasoningBlocks(llm.text),
+    proposal,
     proposedPrice: Number(parsed.proposedPrice) || targetPrice,
-    deliveryTime: parsed.deliveryTime || '۲ روز کاری',
+    deliveryTime: parsed.deliveryTime || opts.deliveryTime,
+    hookSentence: parsed.hookSentence ? String(parsed.hookSentence) : proposal.split('\n')[0]?.slice(0, 140),
+    followUpMessage: parsed.followUpMessage ? String(parsed.followUpMessage) : undefined,
+    whyThisWins: parsed.whyThisWins ? String(parsed.whyThisWins) : undefined,
   };
 }
 

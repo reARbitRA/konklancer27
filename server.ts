@@ -23,6 +23,7 @@ import { ALL_CATEGORIES, categoryLabel, categoryPromptList } from './shared/taxo
 import { fetchAndParseUrl, parseHtmlProjects } from './server/urlScraper';
 import { getBidStore } from './server/store';
 import { registerBidRoutes } from './server/bidRoutes';
+import { runProjectInSandbox } from './server/sandboxRunner';
 import { ScanScheduler } from './server/scheduler';
 import { createApiTokenGuard, describeApiAuth, readApiToken } from './server/apiAuth';
 import { extractBearerJwt, verifySupabaseJwt } from './server/supabaseJwt';
@@ -899,10 +900,10 @@ app.get('/api/bridge/status', (_req: Request, res: Response) => {
   });
 });
 
-// Endpoint: AI Analysis using Gemini 3.8 Flash / Custom LLM
+// Endpoint: AI Analysis using Gemini / Custom LLM
 app.post('/api/analyze-job', async (req: Request, res: Response) => {
   try {
-    const { title, description, budget, platform } = req.body;
+    const { title, description, budget, platform, proposalsCount = 0, avgBid = 0 } = req.body;
     const check = checkContent(title, description);
     if (check.blocked) {
       return res.status(422).json({ blocked: true, error: check.reason, reason: check.reason });
@@ -922,32 +923,49 @@ app.post('/api/analyze-job', async (req: Request, res: Response) => {
       );
     }
 
-    const prompt = `شما معمار ارشد سیستم‌های اتوماسیون هوش مصنوعی فریلنسری هستید.
-پروژه فریلنسری زیر از پلتفرم "${platform || 'فریلنسری'}" را تحلیل فنی و اقتصادی کنید:
+    const baseBudget = Number(budget) || Number(avgBid) || 3500000;
+    const competitiveDefault = Math.round(baseBudget * 0.84);
+    const anchorDefault = Math.round(baseBudget * 0.96);
+    const fastTrackDefault = Math.round(baseBudget * 1.12);
+
+    const prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری، هوش مصنوعی و استراتژیست ارشد برنده شدن پروژه‌های فریلنسری هستید.
+پروژه زیر از پلتفرم "${platform || 'فریلنسری'}" را به شکل عمیق، فنی و تجاری تحلیل کنید:
 عنوان: ${title}
 توضیحات: ${description}
-بودجه کارفرما: ${budget || 'نامشخص'}
+بودجه کارفرما: ${budget || 'نامشخص'} | پیشنهادهای فعلی: ${proposalsCount} | میانگین رقبا: ${avgBid || 'نامشخص'}
 
-وظیفه شما ارزیابی دقیق است. خروجی را دقیقاً در قالب فرمت JSON معتبر زیر بازگردانید:
+خروجی را دقیقاً در قالب JSON معتبر زیر بازگردانید:
 {
-  "automatabilityScore": 95,
-  "recommendedBid": 2800000,
-  "suggestedDuration": "۴ ساعت",
-  "technicalStack": ["Python", "Playwright"],
-  "feasibilityReason": "توضیح تحلیلی ۲ خطی به زبان فارسی درباره چرایی امکان اجرای ۱۰۰٪ خودکار توسط ایجنت هوش مصنوعی",
+  "automatabilityScore": 92,
+  "recommendedBid": ${competitiveDefault},
+  "suggestedDuration": "۶ ساعت کاری (تحویل ۱ روزه)",
+  "technicalStack": ["Python 3.11", "FastAPI", "Pydantic v2", "Pytest"],
+  "recommendedArchitecture": "توضیح ۲ تا ۳ خطی دقیق درباره معماری برگزیده و علت انتخاب این استک",
+  "feasibilityReason": "تحلیل عمیق فنی و اقتصادی درباره نقاط قوت اتوماسیون پروژه و نحوه تحویل بی‌نقص",
   "riskLevel": "low",
-  "winProbability": "۸۵٪",
-  "suggestedKicker": "نکته کلیدی که باید در خط اول پیشنهاد به آن اشاره شود تا کارفرما متوجه شود پروژه دقیق خوانده شده است"
+  "winProbability": "۸۸٪",
+  "suggestedKicker": "جمله قلاب خط اول پروپوزال که مستقیماً روی یک چالش ظریف فنی در همین پروژه دست بگذارد",
+  "hiddenRisks": [
+    { "risk": "ریسک پنهان واقعی", "mitigation": "راه‌حل مهندسی دقیق" }
+  ],
+  "deliverablesChecklist": ["مستند معماری", "سورس‌کد ماژولار کامل", "تست خودکار", "راهنمای نصب فارسی"],
+  "clientQuestions": ["سؤال دقیق و فنی که نشان دهد کار را از الان معماری کرده‌اید؟"],
+  "pricingStrategy": {
+    "competitiveBid": ${competitiveDefault},
+    "anchorBid": ${anchorDefault},
+    "fastTrackBid": ${fastTrackDefault},
+    "reasoning": "علت عددی انتخاب این بازه بر اساس بودجه و رقابت"
+  }
 }`;
 
     const llm = await callLLM(
-      { taskType: 'general', prompt, json: true, cacheKey: `analyze:${platform}|${title}|${description}|${budget}` },
+      { taskType: 'analysis', prompt, json: true, maxTokens: 2800, cacheKey: `analyze:v2:${platform}|${title}|${description}|${budget}` },
       serverCfg,
       fetch,
       customLLM,
     );
     const parsed = parseJsonLoose(llm.text) ?? {};
-    const recommendedBid = parsed.recommendedBid || (budget ? Math.round(budget * 0.85) : 3000000);
+    const recommendedBid = Number(parsed.recommendedBid) || competitiveDefault;
 
     return res.json({
       success: true,
@@ -956,12 +974,22 @@ app.post('/api/analyze-job', async (req: Request, res: Response) => {
       automatabilityScore: parsed.automatabilityScore || 92,
       recommendedBid,
       recommendedBidFormatted: recommendedBid.toLocaleString('fa-IR') + ' تومان',
-      suggestedDuration: parsed.suggestedDuration || '۴ ساعت',
-      technicalStack: parsed.technicalStack || ['Python', 'Asyncio'],
-      feasibilityReason: parsed.feasibilityReason || 'پروژه دیجیتال و الگوریتمی بوده و قابلیت پیاده‌سازی سریع با ایجنت را دارد.',
+      suggestedDuration: parsed.suggestedDuration || '۱ الی ۲ روز کاری',
+      technicalStack: Array.isArray(parsed.technicalStack) ? parsed.technicalStack : ['Python 3.11', 'Modular Architecture'],
+      recommendedArchitecture: parsed.recommendedArchitecture,
+      feasibilityReason: parsed.feasibilityReason || 'پروژه دیجیتال و الگوریتمی بوده و قابلیت پیاده‌سازی ماژولار و تست خودکار را دارد.',
       riskLevel: parsed.riskLevel || 'low',
       winProbability: parsed.winProbability || '۸۵٪',
-      suggestedKicker: parsed.suggestedKicker || 'اشاره به استراتژی حل سریع مسئله',
+      suggestedKicker: parsed.suggestedKicker || 'اشاره به استراتژی حل سریع و بدون باگ مسئله',
+      hiddenRisks: Array.isArray(parsed.hiddenRisks) ? parsed.hiddenRisks : undefined,
+      deliverablesChecklist: Array.isArray(parsed.deliverablesChecklist) ? parsed.deliverablesChecklist : undefined,
+      clientQuestions: Array.isArray(parsed.clientQuestions) ? parsed.clientQuestions : undefined,
+      pricingStrategy: parsed.pricingStrategy || {
+        competitiveBid: recommendedBid,
+        anchorBid: anchorDefault,
+        fastTrackBid: fastTrackDefault,
+        reasoning: 'بر اساس سقف بودجه و رقابت بازار',
+      },
     });
   } catch (error: any) {
     console.error('Error in analyze-job:', error);
@@ -972,7 +1000,7 @@ app.post('/api/analyze-job', async (req: Request, res: Response) => {
 // Endpoint: Generate authentic Persian proposal tailored to employer
 app.post('/api/generate-proposal', async (req: Request, res: Response) => {
   try {
-    const { title, description, budget, tone = 'friendly_expert' } = req.body;
+    const { title, description, budget, tone = 'friendly_expert', customHighlight = '', deliveryTime = '۱ الی ۲ روز کاری' } = req.body;
     const check = checkContent(title, description);
     if (check.blocked) {
       return res.status(422).json({ blocked: true, error: check.reason, reason: check.reason });
@@ -982,7 +1010,7 @@ app.post('/api/generate-proposal', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Job title and description are required' });
     }
 
-    const targetPrice = budget ? Math.round(budget * 0.82) : 2500000;
+    const targetPrice = budget ? Math.round(budget * 0.84) : 2500000;
     const customLLM = extractCustomLLM(req);
     const serverCfg = readLLMConfig();
     if (!serverCfg && !customLLM) {
@@ -994,33 +1022,37 @@ app.post('/api/generate-proposal', async (req: Request, res: Response) => {
     }
 
     const toneInstructionsMap: Record<string, string> = {
-      friendly_expert: 'لحن: یک مهندس نرم‌افزار حرفه‌ای، صمیمی، خاکی و قابل اعتماد.',
-      direct_urgent: 'لحن: صریح، بسیار متمرکز بر زمان تحویل فوری زیر چند ساعت.',
-      technical_detailed: 'لحن: فنی و آگاه به جزییات کتابخانه‌ها و معماری اجرای بدون باگ.',
+      friendly_expert: 'لحن: متخصص ارشد با تجربه واقعی پروداکشن، محترمانه، شفاف و متمرکز بر حل مسئله.',
+      architect_consultative: 'لحن: معمار راهکار؛ شروع با تشخیص یک ریسک پنهان و ارائه نقشه راه کوتاه.',
+      direct_urgent: 'لحن: صریح، متمرکز بر زمان تحویل سریع و شروع فوری کار.',
+      technical_detailed: 'لحن: فنی و دقیق؛ ذکر صریح بهترین زبان/کتابخانه‌ها و تضمین اجرای بدون باگ با تست خودکار.',
     };
-    const toneInstructions = toneInstructionsMap[String(tone)] || 'لحن: حرفه‌ای و صمیمی';
+    const toneInstructions = toneInstructionsMap[String(tone)] || toneInstructionsMap.friendly_expert;
 
-    const prompt = `شما یک برنامه‌نویس ارشد ایرانی در بازار فریلنسری هستید.
-می‌خواهید برای پروژه زیر یک پروپوزال (پیشنهاد) بسیار متقاعدکننده بنویسید که کارفرما بلافاصله پیام دهد.
-عنوان پروژه: ${title}
-توضیحات پروژه: ${description}
-بودجه کارفرما: ${budget || 'متغیر'}
+    const prompt = `شما برترین استراتژیست جذب پروژه و مجری فنی تراز اول در بازار فریلنسری هستید.
+پروژه: ${title}
+توضیحات: ${description}
+بودجه هدف: ${targetPrice} تومان | تحویل: ${deliveryTime}
 ${toneInstructions}
+${customHighlight ? `مزیت اختصاصی: ${customHighlight}` : ''}
 
 قوانین سخت‌گیرانه:
-۱. اصلاً نباید شبیه متون تکراری یا هوش مصنوعی باشد. واژه‌های کلیشه‌ای مثل "با کمال میل"، "تضمین ۱۰۰٪"، "در اسرع وقت" را هرگز به کار نبرید.
-۲. طول متن: حداکثر ۳ الی ۴ جمله.
-۳. در جمله اول دقیقاً به یکی از چالش‌ها یا بخش‌های خاص خواسته کارفرما اشاره کنید تا ثابت شود متن را با دقت خوانده‌اید.
-۴. ذکر کنید که کدها تست‌شده با راهنمای اجرای فارسی روی گیت‌هاب تحویل خواهد شد.
+۱. هرگز جملات کلیشه‌ای مثل «سلام وقت بخیر»، «با کمال میل»، «تضمین ۱۰۰٪» یا «در اسرع وقت» ننویسید.
+۲. در جمله اول مستقیماً به یک جزییات فنی یا چالش واقعی همین پروژه اشاره کنید.
+۳. فهرست دقیق اقلام تحویلی (کد تمیز، تست خودکار، مستندات فارسی) و یک سؤال فنی هوشمندانه در انتها قرار دهید.
+۴. یک پیام پیگیری کوتاه (Follow-up) ۲ خطی هم برای ۲ تا ۴ ساعت بعد آماده کنید.
 
 خروجی را در قالب JSON زیر تحویل دهید:
 {
-  "proposal": "متن فارسی پروپوزال",
+  "hookSentence": "جمله اول قلاب‌دار",
+  "proposal": "متن فارسی کامل و خوش‌چین پروپوزال",
+  "followUpMessage": "پیام پیگیری ۲ خطی",
+  "whyThisWins": "علت اثربخشی این پروپوزال",
   "proposedPrice": ${targetPrice},
-  "deliveryTime": "۴ ساعت"
+  "deliveryTime": "${deliveryTime}"
 }`;
 
-    const llm = await callLLM({ taskType: 'general', prompt, json: true }, serverCfg, fetch, customLLM);
+    const llm = await callLLM({ taskType: 'creative', prompt, json: true, maxTokens: 2400 }, serverCfg, fetch, customLLM);
     const parsed = parseJsonLoose(llm.text) ?? {};
 
     return res.json({
@@ -1028,9 +1060,12 @@ ${toneInstructions}
       aiAvailable: true,
       model: llm.model,
       proposal: parsed.proposal,
+      hookSentence: parsed.hookSentence,
+      followUpMessage: parsed.followUpMessage,
+      whyThisWins: parsed.whyThisWins,
       proposedPrice: parsed.proposedPrice || targetPrice,
       proposedPriceFormatted: (parsed.proposedPrice || targetPrice).toLocaleString('fa-IR') + ' تومان',
-      deliveryTime: parsed.deliveryTime || '۴ ساعت',
+      deliveryTime: parsed.deliveryTime || deliveryTime,
     });
   } catch (error: any) {
     console.error('Error in generate-proposal:', error);
@@ -1061,21 +1096,26 @@ app.post('/api/generate-solution', async (req: Request, res: Response) => {
       );
     }
 
-    const prompt = `شما یک مهندس نرم‌افزار ارشد و ایجنت کدنویسی خودکار هستید.
-برای این پروژه فریلنسری:
+    const prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری و مهندس ارشد تولید کد هستید.
+برای پروژه فریلنسری زیر، ابتدا بهترین معماری و مناسب‌ترین زبان/کتابخانه‌های مدرن را انتخاب کنید و سپس یک پکیج کامل، ماژولار، بدون باگ، بدون هیچ Placeholder یا TODO و همراه با تست خودکار قابل اجرا بسازید:
 عنوان: ${title}
 توضیحات: ${description}
 
-وظیفه شما تولید یک پروژه کامل، بدون نقص، کامپایل‌پذیر و آماده تحویل است.
-کدها باید دارای لاگین تمیز، ترای/اکسپت کامل و داکیومنت فارسی برای کارفرما باشد.
+الزامات قطعی:
+۱. فایل \`00-Architecture-ADR.md\` برای توضیح معماری، انتخاب زبان و الگوریتم‌ها
+۲. فایل‌های سورس‌کد اصلی ماژولار با مدیریت خطای کامل و تایپ‌بندی تمیز (به زبان مناسب پروژه: Python 3.11+ یا Node/TypeScript یا HTML/CSS/JS)
+۳. فایل وابستگی‌ها (\`requirements.txt\` یا \`package.json\`)
+۴. فایل تست خودکار مستقل و آفلاین (\`test_suite.py\` با \`unittest\` یا \`test_suite.mjs\` با \`node:test\`) که بدون نیاز به اینترنت یا کلید API پولی فوراً پاس شود
+۵. فایل \`README.md\` به زبان فارسی دقیق برای نصب، اجرا و اجرای تست‌ها توسط کارفرما.
 
-خروجی را حتماً در قالب یک JSON معتبر برگردانید که کلیدهای آن نام فایل‌ها و مقادیر آن سورس کامل فایل باشد:
+خروجی را حتماً در قالب یک JSON معتبر برگردانید که کلیدهای آن مسیر فایل‌ها و مقادیر آن محتوای ۱۰۰٪ کامل هر فایل باشد:
 {
   "files": {
-    "main.py": "سورس کامل کد اصلی پایتون با همه توابع واقعی",
-    "requirements.txt": "لیست کتابخانه‌های مورد نیاز",
-    "README.md": "راهنمای کامل و گام‌به‌گام فارسی برای کارفرما جهت نحوه نصب و اجرای پروژه",
-    "test_suite.py": "تست‌های اعتبارسنجی با unittest"
+    "00-Architecture-ADR.md": "...",
+    "main.py": "...",
+    "requirements.txt": "...",
+    "test_suite.py": "...",
+    "README.md": "..."
   }
 }`;
 
@@ -1525,6 +1565,36 @@ app.post('/api/scheduler', (req: Request, res: Response) => {
 app.post('/api/scheduler/run-now', async (_req: Request, res: Response) => {
   const result = await scanScheduler.tick(true);
   return res.json({ success: result !== 'error', result, scheduler: scanScheduler.getState() });
+});
+
+// Endpoint: Sandboxed syntax check, unit testing, and safe execution for Studio deliverables
+app.post('/api/studio/run', async (req: Request, res: Response) => {
+  try {
+    const body = req.body ?? {};
+    const { files, mode = 'auto', entryFile, stdin, timeoutMs } = body;
+    if (!files || typeof files !== 'object' || Array.isArray(files)) {
+      return res.status(400).json({ success: false, error: 'فیلد files الزامی و باید آبجکت مسیر-محتوا باشد.' });
+    }
+    const allowedModes = new Set(['auto', 'syntax', 'test', 'run']);
+    if (typeof mode !== 'string' || !allowedModes.has(mode)) {
+      return res.status(400).json({ success: false, error: 'حالت اجرای نامعتبر.' });
+    }
+
+    const result = await runProjectInSandbox({
+      files,
+      mode: mode as 'auto' | 'syntax' | 'test' | 'run',
+      entryFile: typeof entryFile === 'string' && entryFile.trim() ? entryFile.trim() : undefined,
+      stdin: typeof stdin === 'string' ? stdin : undefined,
+      timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : undefined,
+    });
+
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    return res.status(400).json({
+      success: false,
+      error: err?.message || 'خطا در اجرای سندباکس پروژه',
+    });
+  }
 });
 
 // Start Express server and connect Vite in development
