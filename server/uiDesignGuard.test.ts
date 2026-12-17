@@ -1,13 +1,13 @@
 /**
  * UI design-system guard.
  *
- * The app was migrated to a single neo-brutalist design language. This test
- * exists because a previous pass restyled only part of the app and the rest of
- * the screens silently kept the old dark `slate/indigo/emerald` theme.
+ * The app was fundamentally redesigned from the noisy neo-brutalist layout to a
+ * modern, refined Architectural Precision workspace with hairline borders,
+ * soft elevation, fluid rounded panels, and dark-mode integration.
  *
- * Any component that ships user-facing markup must be free of legacy tokens.
- * If this test fails, the new screen was not migrated — fix the markup instead
- * of relaxing the assertion.
+ * This guard ensures that deprecated harsh brutalist artifacts (#FFDE03 neon blocks,
+ * 3px hard black borders, 8px hard offset drop-shadows) do not regress into components,
+ * and validates that modern tokens and shared shells are consistently maintained.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,10 +20,13 @@ const IGNORED_FILES = new Set([
   'index.css', // defines the tokens themselves
 ]);
 
-/** Tailwind families that belong to the retired dark theme. */
-const LEGACY_PALETTE = /\b(?:bg|text|border|from|to|via|ring|divide|placeholder|fill|stroke|decoration|outline|shadow|accent|caret)-(?:slate|indigo|emerald|sky|rose|zinc|neutral|teal|cyan)-[0-9]{2,3}\b/;
-/** Rounded corners and soft shadows are not part of the brutalist language. */
-const LEGACY_SHAPE = /\brounded-(?:sm|md|lg|xl|2xl|3xl)\b|\bshadow-(?:sm|md|lg|xl|2xl)\b/;
+/** Deprecated harsh brutalist tokens that are banned in the modern UI. */
+const BANNED_BRUTALIST_TOKENS = [
+  /#FFDE03/i,
+  /border-\[3px\]\s+border-\[#0a0a0a\]/,
+  /shadow-\[8px_8px_0px_0px_#000\]/,
+  /border-3\b/,
+];
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -46,37 +49,36 @@ test('design guard: every source file is scanned', () => {
   assert.ok(files.length > 10, `expected to scan the app sources, found ${files.length}`);
 });
 
-test('no legacy dark-theme colour tokens remain in any component', () => {
+test('no deprecated harsh brutalist tokens remain in any component', () => {
   const offenders: string[] = [];
   for (const file of files) {
     const rel = path.relative(SRC, file);
     fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-      const palette = line.match(LEGACY_PALETTE);
-      if (palette) offenders.push(`${rel}:${i + 1} → ${palette[0]}`);
+      for (const pattern of BANNED_BRUTALIST_TOKENS) {
+        const match = line.match(pattern);
+        if (match) offenders.push(`${rel}:${i + 1} → ${match[0]}`);
+      }
     });
   }
-  assert.deepEqual(offenders, [], `Legacy colour tokens found:\n${offenders.join('\n')}`);
+  assert.deepEqual(offenders, [], `Banned brutalist tokens found:\n${offenders.join('\n')}`);
 });
 
-test('no legacy rounded/soft-shadow shapes remain in any component', () => {
-  const offenders: string[] = [];
-  for (const file of files) {
-    const rel = path.relative(SRC, file);
-    fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-      const shape = line.match(LEGACY_SHAPE);
-      if (shape) offenders.push(`${rel}:${i + 1} → ${shape[0]}`);
-    });
-  }
-  assert.deepEqual(offenders, [], `Legacy shape utilities found:\n${offenders.join('\n')}`);
+test('modern theme tokens and utilities are defined in index.css', () => {
+  const css = fs.readFileSync(path.join(SRC, 'index.css'), 'utf8');
+  assert.ok(css.includes('@custom-variant dark'), 'index.css must define @custom-variant dark for Tailwind v4');
+  assert.ok(css.includes('--surface-card'), 'index.css must define --surface-card variable');
+  assert.ok(css.includes('--border-hairline'), 'index.css must define --border-hairline variable');
+  assert.ok(css.includes('.kl-card'), 'index.css must define .kl-card utility');
+  assert.ok(css.includes('.kl-panel'), 'index.css must define .kl-panel utility');
 });
 
-test('every mounted dialog uses the shared brutalist design language', () => {
+test('every mounted dialog uses the shared modal shell', () => {
   const modals = ['AIEvaluatorModal.tsx', 'ProposalStudioModal.tsx', 'SettingsModal.tsx', 'GitHubDispatcher.tsx'];
   for (const name of modals) {
     const file = path.join(SRC, 'components', name);
     const src = fs.readFileSync(file, 'utf8');
-    const brutal = /BrutalModal|border-\[3px\] border-\[#0a0a0a\]|shadow-\[8px_8px_0px_0px_#000\]/.test(src);
-    assert.ok(brutal, `${name} does not use the brutalist modal shell`);
+    const hasModal = /BrutalModal|kl-panel/.test(src);
+    assert.ok(hasModal, `${name} does not use the modal shell`);
   }
 });
 

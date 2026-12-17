@@ -222,7 +222,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full overflow-hidden bg-[#0a0a0a]" dir="ltr">
+    <div className="flex h-full min-h-0 w-full overflow-hidden bg-[#0d1117]" dir="ltr">
       <div
         ref={gutterRef}
         className="code-gutter relative w-[48px] shrink-0 select-none overflow-hidden py-3 text-right"
@@ -233,14 +233,14 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             <div
               key={line}
               className={`pr-2.5 pl-1 tabular-nums transition-colors ${
-                line === activeLine ? 'code-gutter__active' : 'text-[#6b6b6b]'
+                line === activeLine ? 'code-gutter__active' : 'text-slate-500'
               }`}
             >
               {line}
             </div>
           ))}
         </div>
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-[2px] bg-[#FFDE03]" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-[1.5px] bg-indigo-500/50" />
       </div>
 
       <div className="relative min-w-0 flex-1">

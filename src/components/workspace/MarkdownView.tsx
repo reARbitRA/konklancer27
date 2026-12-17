@@ -3,8 +3,6 @@ import { Check, Copy } from 'lucide-react';
 import { highlight } from './highlight';
 import { languageOf } from './fileTree';
 
-/** رندر سبک مارک‌داون برای README و مستندات پروژه — بدون وابستگی خارجی. */
-
 const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\n]+\))/g;
 
 export function renderInline(text: string): React.ReactNode[] {
@@ -18,13 +16,16 @@ export function renderInline(text: string): React.ReactNode[] {
     const key = `${match.index}-${token.slice(0, 8)}`;
     if (token.startsWith('`')) {
       nodes.push(
-        <code key={key} className="border-[2px] border-[#0a0a0a] bg-[#0a0a0a] px-1 py-0.5 font-mono text-[11px] text-[#00E599]">
+        <code
+          key={key}
+          className="rounded-md border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] text-indigo-600 dark:text-indigo-300"
+        >
           {token.slice(1, -1)}
         </code>,
       );
     } else if (token.startsWith('**') || token.startsWith('__')) {
       nodes.push(
-        <strong key={key} className="font-black text-[#0a0a0a]">
+        <strong key={key} className="font-bold text-[var(--text-primary)]">
           {token.slice(2, -2)}
         </strong>,
       );
@@ -36,14 +37,14 @@ export function renderInline(text: string): React.ReactNode[] {
           href={linkMatch?.[2]}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-bold text-[#0066FF] underline decoration-[2px] underline-offset-2 hover:bg-[#FFDE03]"
+          className="font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-500"
         >
           {linkMatch?.[1] ?? token}
         </a>,
       );
     } else {
       nodes.push(
-        <em key={key} className="text-[#333333]">
+        <em key={key} className="text-[var(--text-secondary)]">
           {token.slice(1, -1)}
         </em>,
       );
@@ -57,9 +58,14 @@ export function renderInline(text: string): React.ReactNode[] {
 const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, language }) => {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="group my-3 overflow-hidden border-[2.5px] border-[#0a0a0a] shadow-[4px_4px_0px_0px_#0a0a0a]">
-      <div className="flex items-center justify-between border-b-[2px] border-[#0a0a0a] bg-[#FFDE03] px-3 py-1.5" dir="ltr">
-        <span className="font-mono text-[10px] font-black uppercase tracking-wide text-[#0a0a0a]">{language || 'code'}</span>
+    <div className="group my-3 overflow-hidden rounded-xl border border-[var(--border-hairline)] shadow-xs">
+      <div
+        className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[#161b22] px-3 py-1.5"
+        dir="ltr"
+      >
+        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-wide text-slate-400">
+          {language || 'code'}
+        </span>
         <button
           type="button"
           onClick={() => {
@@ -67,13 +73,13 @@ const CodeBlock: React.FC<{ code: string; language?: string }> = ({ code, langua
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1600);
           }}
-          className="flex items-center gap-1 border-[2px] border-[#0a0a0a] bg-white px-1.5 py-0.5 text-[10px] font-black text-[#0a0a0a] hover:bg-[#0a0a0a] hover:text-[#FFDE03]"
+          className="flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10.5px] font-medium text-slate-200 hover:bg-slate-700 transition-colors"
         >
-          {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
           {copied ? 'کپی شد' : 'کپی'}
         </button>
       </div>
-      <pre className="code-surface overflow-x-auto p-3" dir="ltr">
+      <pre className="code-surface overflow-x-auto p-3.5" dir="ltr">
         <code dangerouslySetInnerHTML={{ __html: highlight(code, languageOf(`x.${language || 'txt'}`)) }} />
       </pre>
     </div>
@@ -118,12 +124,12 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
         const level = heading[1].length;
         const text = heading[2];
         const sizes: Record<number, string> = {
-          1: 'mt-2 mb-3 text-[22px] font-black uppercase tracking-tight text-[#0a0a0a]',
-          2: 'mt-5 mb-2.5 text-lg font-black text-[#0a0a0a] border-b-[3px] border-[#0a0a0a] pb-2',
-          3: 'mt-4 mb-2 text-sm font-black text-[#00875A]',
-          4: 'mt-3 mb-1.5 text-[13px] font-bold text-[#0a0a0a]',
-          5: 'mt-3 mb-1 text-xs font-bold text-[#333333]',
-          6: 'mt-2 mb-1 text-[11px] font-bold uppercase tracking-wide text-[#555555]',
+          1: 'mt-2 mb-3 text-[20px] font-bold tracking-tight text-[var(--text-primary)]',
+          2: 'mt-5 mb-2.5 text-[16px] font-bold text-[var(--text-primary)] border-b border-[var(--border-hairline)] pb-2',
+          3: 'mt-4 mb-2 text-[14px] font-bold text-indigo-600 dark:text-indigo-400',
+          4: 'mt-3 mb-1.5 text-[13px] font-semibold text-[var(--text-primary)]',
+          5: 'mt-3 mb-1 text-xs font-semibold text-[var(--text-secondary)]',
+          6: 'mt-2 mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]',
         };
         nodes.push(
           React.createElement(
@@ -137,7 +143,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
       }
 
       if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
-        nodes.push(<hr key={`hr-${key++}`} className="my-4 border-t-[3px] border-[#0a0a0a]" />);
+        nodes.push(<hr key={`hr-${key++}`} className="my-4 border-t border-[var(--border-hairline)]" />);
         index += 1;
         continue;
       }
@@ -151,7 +157,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
         nodes.push(
           <blockquote
             key={`quote-${key++}`}
-            className="my-3 border-s-[6px] border-[#0066FF] bg-[#F6F0E0] px-3 py-2 text-[12px] leading-relaxed text-[#0a0a0a]"
+            className="my-3 rounded-lg border-s-4 border-indigo-500 bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--text-secondary)]"
           >
             {renderInline(buffer.join(' '))}
           </blockquote>,
@@ -171,9 +177,9 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
             ordered ? 'ol' : 'ul',
             {
               key: `list-${key++}`,
-              className: `my-2 space-y-1 ps-5 text-[12px] leading-relaxed text-[#0a0a0a] ${
+              className: `my-2 space-y-1.5 ps-5 text-[12.5px] leading-relaxed text-[var(--text-primary)] ${
                 ordered ? 'list-decimal' : 'list-disc'
-              } marker:text-[#FF4D00]`,
+              } marker:text-indigo-500`,
             },
             items.map((item, itemIndex) => {
               const checkbox = item.match(/^\[( |x|X)\]\s+(.*)$/);
@@ -182,8 +188,10 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
                   <li key={itemIndex} className="list-none ps-0">
                     <span className="flex items-start gap-2">
                       <span
-                        className={`mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center border-[2px] border-[#0a0a0a] ${
-                          checkbox[1].toLowerCase() === 'x' ? 'bg-[#00E599] text-[#0a0a0a]' : 'bg-white'
+                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          checkbox[1].toLowerCase() === 'x'
+                            ? 'bg-emerald-500 border-emerald-600 text-white'
+                            : 'bg-[var(--surface-card)] border-[var(--border-strong)]'
                         }`}
                       >
                         {checkbox[1].toLowerCase() === 'x' ? <Check className="h-2.5 w-2.5" /> : null}
@@ -210,7 +218,7 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
         index += 1;
       }
       nodes.push(
-        <p key={`p-${key++}`} className="my-2 text-[12px] leading-7 text-[#222222]">
+        <p key={`p-${key++}`} className="my-2 text-[12.5px] leading-7 text-[var(--text-secondary)]">
           {renderInline(paragraph.join(' '))}
         </p>,
       );
@@ -220,11 +228,11 @@ export const MarkdownView: React.FC<MarkdownViewProps> = ({ content, emptyHint }
 
   if (!content.trim()) {
     return (
-      <div className="flex h-full items-center justify-center p-8 text-center text-xs font-bold text-[#555555]">
+      <div className="flex h-full items-center justify-center p-8 text-center text-xs text-[var(--text-muted)]">
         {emptyHint ?? 'محتوایی برای نمایش وجود ندارد.'}
       </div>
     );
   }
 
-  return <div className="mx-auto w-full max-w-[820px] px-5 py-4">{blocks}</div>;
+  return <div className="mx-auto w-full max-w-[820px] px-6 py-5">{blocks}</div>;
 };

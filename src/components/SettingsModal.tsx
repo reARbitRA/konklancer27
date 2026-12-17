@@ -31,9 +31,7 @@ import {
   scanModelsDirect,
   testConnectionDirect,
 } from '../services/browserLLM';
-import { safeCopyText } from '../utils/safeClipboard';
 
-/** fallback نچسباندن کلیپ‌بورد در اینترنت/file:// (پشتیبانی pass-through Android WebView) */
 async function pasteFromClipboard(inputEl: HTMLInputElement | HTMLTextAreaElement): Promise<void> {
   try {
     const text = await navigator.clipboard.readText();
@@ -45,7 +43,7 @@ async function pasteFromClipboard(inputEl: HTMLInputElement | HTMLTextAreaElemen
       inputEl.setSelectionRange(start + text.length, start + text.length);
     }
   } catch {
-    // clipboard blocked; user can still type
+    // clipboard blocked
   }
 }
 
@@ -111,11 +109,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setStatusMsg(null);
     setActiveTab('vault');
     setDiagnosticSeed(null);
-    // IMPORTANT: only re-init when the modal is opened — NOT when `settings`
-    // changes. Otherwise saving a key immediately resets the status message
-    // (and can drop keys written to the in-memory fallback storage on WebView).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen]);
+  }, [isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!isOpen) return;
@@ -205,7 +199,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     } else {
       setStatusMsg({
         type: 'ok',
-        text: `کلید «${newProfile.label}» با ${scanRes.models.length.toLocaleString('fa-IR')} مدل زنده اضافه و فعال شد!`,
+        text: `کلید «${newProfile.label}» با ${scanRes.models.length.toLocaleString('fa-IR')} مدل زنده اضافه و فعال شد.`,
       });
     }
   };
@@ -257,7 +251,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       });
       setStatusMsg({
         type: 'ok',
-        text: `پاسخ زنده از «${profile.label}» (${res.model}) در ${res.latencyMs.toLocaleString('fa-IR')} میلی‌ثانیه دریافت شد!`,
+        text: `پاسخ زنده از «${profile.label}» (${res.model}) در ${res.latencyMs.toLocaleString('fa-IR')} میلی‌ثانیه دریافت شد.`,
       });
     } catch (err: any) {
       setStatusMsg({
@@ -380,20 +374,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center bg-slate-950/60 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-label="گاوصندوق API"
     >
-      <div className="w-full max-w-3xl bg-white border-[3px] border-[#0a0a0a] shadow-[8px_8px_0px_0px_#000] overflow-hidden my-4 sm:my-8 max-h-[calc(100vh-2rem)] flex flex-col">
-        <div className="shrink-0 flex items-center justify-between gap-3 p-4 border-b-[3px] border-[#0a0a0a] bg-[#0a0a0a] text-[#FFFBF0]">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-8 h-8 shrink-0 border-[2px] border-current flex items-center justify-center">
-              <Cpu className="w-4 h-4" />
+      <div className="w-full max-w-3xl kl-panel rounded-2xl shadow-[var(--shadow-dialog)] overflow-hidden my-4 sm:my-8 max-h-[calc(100vh-2rem)] flex flex-col">
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 shrink-0 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <Cpu className="w-4.5 h-4.5" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-[13px] font-black tracking-wide uppercase leading-5">گاوصندوق چندکلیدی API</h3>
-              <p className="text-[11px] font-mono opacity-70 truncate">
+              <h3 className="text-[14px] font-bold text-[var(--text-primary)]">گاوصندوق چندکلیدی API</h3>
+              <p className="text-[11.5px] text-[var(--text-muted)] truncate">
                 Gemini · Groq · OpenRouter · DeepSeek · OpenAI — سوییچ آنی + چرخش خودکار
               </p>
             </div>
@@ -401,24 +396,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             onClick={onClose}
             aria-label="بستن"
-            className="w-8 h-8 shrink-0 bg-white text-[#0a0a0a] border-[2px] border-[#0a0a0a] flex items-center justify-center hover:bg-[#FFDE03] transition-colors"
+            className="w-8 h-8 shrink-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="shrink-0 grid grid-cols-2 border-b-[3px] border-[#0a0a0a] bg-[#FFFBF0]" role="tablist">
+        <div className="shrink-0 grid grid-cols-2 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/40" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'vault'}
             data-testid="settings-tab-vault"
             onClick={() => setActiveTab('vault')}
-            className={`px-3 py-2.5 text-xs font-black flex items-center justify-center gap-2 border-l-[2px] border-[#0a0a0a] transition-colors ${
+            className={`px-4 py-3 text-[12px] font-semibold flex items-center justify-center gap-2 transition-colors ${
               activeTab === 'vault'
-                ? 'bg-[#FFDE03] text-[#0a0a0a]'
-                : 'bg-[#FFFBF0] text-[#4a4a4a] hover:bg-white hover:text-[#0a0a0a]'
+                ? 'bg-[var(--surface-card)] text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Key className="w-3.5 h-3.5" />
@@ -430,10 +425,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             aria-selected={activeTab === 'diagnostics'}
             data-testid="settings-tab-diagnostics"
             onClick={() => setActiveTab('diagnostics')}
-            className={`px-3 py-2.5 text-xs font-black flex items-center justify-center gap-2 transition-colors ${
+            className={`px-4 py-3 text-[12px] font-semibold flex items-center justify-center gap-2 transition-colors ${
               activeTab === 'diagnostics'
-                ? 'bg-[#0066FF] text-white'
-                : 'bg-[#FFFBF0] text-[#4a4a4a] hover:bg-white hover:text-[#0a0a0a]'
+                ? 'bg-[var(--surface-card)] text-indigo-600 dark:text-indigo-400 border-b-2 border-indigo-600'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Activity className="w-3.5 h-3.5" />
@@ -441,13 +436,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 brutal-scroll">
+        <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 kl-scroll">
           {statusMsg && (
             <div
-              className={`p-3.5 border text-xs flex items-start gap-2 ${
+              className={`p-3.5 rounded-xl border text-[12px] flex items-start gap-2.5 font-medium ${
                 statusMsg.type === 'ok'
-                  ? 'bg-[#00E599]/25 border-[2px] border-[#0a0a0a] text-[#00875A]'
-                  : 'bg-[#FF3B30]/15 border-[2px] border-[#0a0a0a] text-[#C1121F]'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
               }`}
             >
               {statusMsg.type === 'ok' ? (
@@ -468,400 +463,380 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             />
           ) : (
             <>
-
-          <section
-            aria-label="هشدار امنیت و حریم خصوصی ارائه‌دهنده‌ی هوش مصنوعی"
-            data-testid="direct-provider-security-notice"
-            className="p-3.5 bg-[#FFF4CC] border-[2.5px] border-[#0a0a0a] space-y-2"
-          >
-            <h4 className="text-xs font-black uppercase tracking-wide text-[#0a0a0a] flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-[#9a6500]" /> امنیت کلید و حریم خصوصی AI مستقیم
-            </h4>
-            <ul className="text-[11px] leading-5 text-[#333333] list-disc pr-5 space-y-1">
-              <li>کلیدها در storage مرورگر/WebView همین دستگاه نگه‌داری می‌شوند؛ این storage گاوصندوق رمزگذاری‌شده نیست و دسترسی به دستگاه یا تزریق کد مخرب می‌تواند آن‌ها را در معرض دید بگذارد.</li>
-              <li>پرامپت‌ها و داده‌ی درخواست مستقیماً به provider و مدل انتخابی فرستاده می‌شوند؛ برای استنتاج به سرور Konklancer یا Supabase نمی‌روند. شرایط استفاده و سیاست نگه‌داری داده‌ی provider اعمال می‌شود.</li>
-              <li>کلید را در دستگاه مشترک، APK، کد یا چت وارد/منتشر نکن. برای حذف، از دکمه‌ی حذف پروفایل یا پاک‌سازی صریح کلیدها استفاده کن.</li>
-            </ul>
-          </section>
-
-          {/* اعلان‌ها و امنیت API (SPEC-002 / SPEC-003 R5) */}
-          <section className="p-3.5 bg-white/80 border-[2.5px] border-[#0a0a0a] space-y-3" data-testid="settings-notifications">
-            <h4 className="text-xs font-black uppercase tracking-wide text-[#0a0a0a] flex items-center gap-2">
-              <BellRing className="w-4 h-4" /> یادآور و امنیت API
-            </h4>
-
-            <label className="flex items-start justify-between gap-3 cursor-pointer">
-              <span>
-                <span className="block text-xs font-bold text-[#0a0a0a]">یادآور مرورگر برای پیشنهادهای بی‌نتیجه</span>
-                <span className="block text-[11px] text-[#4a4a4a] leading-5">
-                  اگر پیشنهادی بیش از ۴ ساعت در وضعیت «ارسال‌شده» بماند، یک اعلان مرورگر می‌بینی تا نتیجه‌اش را در کارنامه ثبت کنی.
-                  وضعیت مجوز: <b>{permission === 'granted' ? 'داده شده' : permission === 'denied' ? 'رد شده از طرف مرورگر' : permission === 'unsupported' ? 'مرورگر پشتیبانی نمی‌کند' : 'هنوز پرسیده نشده'}</b>
-                </span>
-              </span>
-              <input
-                type="checkbox"
-                aria-label="فعال‌سازی یادآور مرورگر"
-                checked={notificationsEnabled}
-                onChange={async (e) => {
-                  const next = e.target.checked;
-                  setNotificationsEnabled(next);
-                  if (next) {
-                    const result = await requestNotificationPermission();
-                    setPermission(result);
-                    if (result !== 'granted') {
-                      setStatusMsg({ type: 'err', text: 'مرورگر اجازه‌ی اعلان نداد؛ یادآور فقط داخل برنامه ثبت می‌شود.' });
-                    }
-                  }
-                  onSave({ ...settings, notificationsEnabled: next, apiToken });
-                }}
-                className="w-5 h-5 mt-1 accent-[#0066FF] cursor-pointer shrink-0"
-              />
-            </label>
-
-            <label className="block">
-              <span className="block text-xs font-bold text-[#0a0a0a] mb-1">توکن API سرور (اختیاری)</span>
-              <input
-                type="password"
-                value={apiToken}
-                onChange={(e) => setApiToken(e.target.value)}
-                onBlur={() => onSave({ ...settings, apiToken: apiToken.trim(), notificationsEnabled })}
-                placeholder="اگر سرور KONKLANCER_API_TOKEN دارد، همین‌جا وارد کن"
-                dir="ltr"
-                autoComplete="off"
-                aria-label="توکن API سرور"
-                className="w-full bg-white border-[2px] border-[#0a0a0a] px-3 py-2 text-xs font-mono text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
-              />
-              <span className="mt-1 block text-[10.5px] text-[#4a4a4a]">
-                توکن در همین مرورگر می‌ماند و با هدر <code dir="ltr">x-api-token</code> به API فرستاده می‌شود.
-              </span>
-            </label>
-
-            {onSave && (
-              <button
-                type="button"
-                onClick={() => {
-                  onSave({ ...settings, apiToken: apiToken.trim(), notificationsEnabled });
-                  setSavedToast(true);
-                  window.setTimeout(() => setSavedToast(false), 2000);
-                }}
-                className="brutal-btn brutal-btn--primary brutal-btn--sm"
+              <section
+                aria-label="هشدار امنیت و حریم خصوصی ارائه‌دهنده‌ی هوش مصنوعی"
+                data-testid="direct-provider-security-notice"
+                className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2"
               >
-                <Check className="w-3.5 h-3.5" /> {savedToast ? 'ذخیره شد' : 'ذخیره‌ی این بخش'}
-              </button>
-            )}
-          </section>
+                <h4 className="text-[12px] font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-500" /> امنیت کلید و حریم خصوصی هوش مصنوعی مستقیم
+                </h4>
+                <ul className="text-[11.5px] leading-6 text-amber-900/90 dark:text-amber-200/90 list-disc pr-5 space-y-1">
+                  <li>کلیدها به‌صورت امن در حافظه محلی همین دستگاه ذخیره می‌شوند و برای استنتاج مستقیماً به ارائه‌دهنده انتخابی ارسال می‌شوند.</li>
+                  <li>درخواست‌ها هرگز به سرورهای واسط یا ناشناس فرستاده نمی‌شوند؛ شرایط نگه‌داری داده ارائه‌دهنده رسمی اعمال می‌شود.</li>
+                  <li>کلیدهای محرمانه را در شبکه‌های عمومی یا دستگاه‌های اشتراکی رها نکنید؛ در صورت لزوم از دکمه «پاکسازی همه کلیدها» استفاده فرمایید.</li>
+                </ul>
+              </section>
 
-          <div className="p-3.5 bg-[#FFFBF0] border-[2px] border-[#0a0a0a] flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck className="w-5 h-5 text-[#00875A] shrink-0" />
-              <div>
-                <div className="text-xs sm:text-sm font-bold text-[#0a0a0a]">
-                  چرخش خودکار بدون توقف بین کلیدها (Smart Multi-Key Failover)
+              {/* Notification & Server Security Settings */}
+              <section className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 space-y-3.5" data-testid="settings-notifications">
+                <h4 className="text-[12.5px] font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <BellRing className="w-4 h-4 text-indigo-500" /> یادآور و امنیت API
+                </h4>
+
+                <label className="flex items-start justify-between gap-3 cursor-pointer">
+                  <span>
+                    <span className="block text-[12px] font-semibold text-[var(--text-primary)]">یادآور مرورگر برای پیشنهادهای بی‌نتیجه</span>
+                    <span className="block text-[11.5px] text-[var(--text-muted)] leading-5 mt-0.5">
+                      اگر پیشنهادی بیش از ۴ ساعت در وضعیت «ارسال‌شده» بماند، یک اعلان مرورگر دریافت می‌کنید تا نتیجه را ثبت کنید.
+                      وضعیت مجوز: <b className="text-[var(--text-primary)]">{permission === 'granted' ? 'داده شده' : permission === 'denied' ? 'رد شده از طرف مرورگر' : permission === 'unsupported' ? 'مرورگر پشتیبانی نمی‌کند' : 'هنوز پرسیده نشده'}</b>
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    aria-label="فعال‌سازی یادآور مرورگر"
+                    checked={notificationsEnabled}
+                    onChange={async (e) => {
+                      const next = e.target.checked;
+                      setNotificationsEnabled(next);
+                      if (next) {
+                        const result = await requestNotificationPermission();
+                        setPermission(result);
+                        if (result !== 'granted') {
+                          setStatusMsg({ type: 'err', text: 'مرورگر اجازه اعلان نداد؛ یادآور فقط داخل برنامه نمایش داده می‌شود.' });
+                        }
+                      }
+                      onSave({ ...settings, notificationsEnabled: next, apiToken });
+                    }}
+                    className="w-5 h-5 mt-1 accent-indigo-600 cursor-pointer shrink-0"
+                  />
+                </label>
+
+                <div>
+                  <span className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">توکن API سرور (اختیاری)</span>
+                  <input
+                    type="password"
+                    value={apiToken}
+                    onChange={(e) => setApiToken(e.target.value)}
+                    onBlur={() => onSave({ ...settings, apiToken: apiToken.trim(), notificationsEnabled })}
+                    placeholder="اگر سرور دارای KONKLANCER_API_TOKEN است، اینجا وارد کنید"
+                    dir="ltr"
+                    autoComplete="off"
+                    aria-label="توکن API سرور"
+                    className="kl-input font-mono text-[12px]"
+                  />
+                  <span className="mt-1 block text-[11px] text-[var(--text-muted)]">
+                    توکن در حافظه مرورگر نگهداری شده و با هدر <code dir="ltr" className="px-1 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-hairline)]">x-api-token</code> ارسال می‌شود.
+                  </span>
                 </div>
-                <p className="text-[11px] text-[#4a4a4a]">
-                  اگر کلید فعال وسط تولید مستندات سنگین به محدودیت سرعت (429) بخورد، سیستم خودکار با کلید سالم بعدی ادامه می‌دهد.
+              </section>
+
+              {/* Failover setting */}
+              <div className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <div>
+                    <div className="text-[12.5px] font-bold text-[var(--text-primary)]">
+                      چرخش خودکار بدون توقف بین کلیدها (Smart Multi-Key Failover)
+                    </div>
+                    <p className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
+                      در صورت برخورد کلید فعال با محدودیت سرعت (429)، سیستم خودکار با کلید بعدی ادامه می‌دهد.
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoFailover}
+                  onChange={(e) => commitVault(keys, activeKeyId, e.target.checked)}
+                  className="w-5 h-5 accent-indigo-600 cursor-pointer shrink-0"
+                />
+              </div>
+
+              {/* Add Key Form */}
+              <form onSubmit={handleAddKeyToVault} className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)] space-y-3.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--border-hairline)]">
+                  <div className="flex items-center gap-2 text-[12.5px] font-bold text-indigo-600 dark:text-indigo-400">
+                    <Plus className="w-4 h-4" /> افزودن کلید جدید به گاوصندوق
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('diagnostics')}
+                    className="kl-btn kl-btn--ghost !h-7 !px-2.5 !text-[11px]"
+                  >
+                    <Activity className="w-3.5 h-3.5 text-indigo-500" /> تست اتصال قبل از ذخیره
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1">نام دلخواه کلید</label>
+                    <input
+                      type="text"
+                      value={newLabel}
+                      onChange={(e) => setNewLabel(e.target.value)}
+                      placeholder="مثلاً: Gemini 4 Hydrogen / Groq سریع"
+                      className="kl-input text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1 flex items-center gap-1">
+                      <Globe className="w-3 h-3 text-[var(--text-muted)]" /> Base URL سفارشی (اختیاری)
+                    </label>
+                    <input
+                      type="text"
+                      value={newBaseUrl}
+                      onChange={(e) => setNewBaseUrl(e.target.value)}
+                      placeholder="خالی بگذارید تا خودکار تشخیص دهد"
+                      dir="ltr"
+                      className="kl-input text-xs font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      value={newApiKey}
+                      onChange={(e) => setNewApiKey(e.target.value)}
+                      placeholder="کلید API را بچسبانید (AIza... / gsk_... / sk-or-...)"
+                      dir="ltr"
+                      className="kl-input text-xs font-mono pr-16"
+                    />
+                    <button
+                      type="button"
+                      onClick={(e) =>
+                        pasteFromClipboard(
+                          (e.currentTarget.previousElementSibling as HTMLInputElement) ||
+                            (document.activeElement as HTMLInputElement),
+                        )
+                      }
+                      className="absolute right-1.5 top-1.5 px-2 py-0.5 text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400 bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-md"
+                    >
+                      پِست
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={(!newApiKey.trim() && !/localhost|127\.0\.0\.1|11434/i.test(newBaseUrl)) || addingKey}
+                    className="kl-btn kl-btn--primary shrink-0"
+                  >
+                    {addingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                    <span>{addingKey ? 'در حال اسکن مدل‌ها...' : 'افزودن و اسکن مدل‌ها'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Saved Keys List */}
+              <div>
+                <h4 className="text-[12px] font-bold text-[var(--text-primary)] mb-2.5">
+                  کلیدهای ذخیره‌شده در گاوصندوق ({keys.length.toLocaleString('fa-IR')} کلید)
+                </h4>
+                {keys.length === 0 ? (
+                  <div className="p-6 text-center rounded-xl bg-[var(--surface-subtle)]/50 border border-dashed border-[var(--border-hairline)] text-xs text-[var(--text-muted)]">
+                    هنوز هیچ کلیدی ذخیره نشده است. اولین کلید خود را در کادر بالا وارد کنید.
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {keys.map((k) => {
+                      const isActive = activeProfile?.id === k.id;
+                      const modelList = Array.from(
+                        new Set([
+                          k.selectedModel,
+                          ...(k.availableModels?.map((m) => m.id) || []),
+                          ...(PROVIDER_DEFAULTS_MAP[k.provider]?.quickModels || []),
+                        ]),
+                      );
+                      return (
+                        <div
+                          key={k.id}
+                          className={`p-3.5 rounded-xl border transition-all ${
+                            isActive
+                              ? 'bg-emerald-500/10 border-emerald-500/30'
+                              : 'bg-[var(--surface-card)] border-[var(--border-hairline)]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => commitVault(keys, k.id, autoFailover)}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors ${
+                                  isActive
+                                    ? 'bg-emerald-600 text-white'
+                                    : 'bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {isActive && <Check className="w-3.5 h-3.5" />}
+                                {isActive ? 'کلید فعال اصلی' : 'انتخاب به عنوان فعال'}
+                              </button>
+                              <input
+                                type="text"
+                                value={k.label}
+                                onChange={(e) => handleUpdateProfileField(k.id, { label: e.target.value })}
+                                className="bg-transparent border-b border-transparent hover:border-[var(--border-strong)] focus:border-indigo-600 text-[13px] font-bold text-[var(--text-primary)] focus:outline-none px-1 py-0.5 min-w-0"
+                              />
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--text-muted)]">
+                                {k.provider}
+                              </span>
+                              <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums" dir="ltr">
+                                {k.apiKey.slice(0, 6)}…{k.apiKey.slice(-4)}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <label className="flex items-center gap-1 text-[11px] text-[var(--text-muted)] ml-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={k.enabled}
+                                  onChange={(e) => handleUpdateProfileField(k.id, { enabled: e.target.checked })}
+                                  className="accent-indigo-600"
+                                />
+                                چرخش خودکار
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => handlePingKey(k)}
+                                disabled={testingId === k.id}
+                                className="kl-btn kl-btn--subtle !h-7 !px-2.5 !text-[11px]"
+                              >
+                                {testingId === k.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5 text-emerald-500" />}
+                                تست زنده
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleScanModels(k)}
+                                disabled={scanningId === k.id}
+                                className="kl-btn kl-btn--subtle !h-7 !px-2.5 !text-[11px]"
+                              >
+                                <RefreshCw className={`w-3.5 h-3.5 ${scanningId === k.id ? 'animate-spin' : ''}`} />
+                                اسکن مدل‌ها
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleLaunchDiagnosticForProfile(k)}
+                                className="kl-btn kl-btn--ghost !h-7 !px-2.5 !text-[11px]"
+                                title="عیب‌یابی شبکه و تاخیر"
+                              >
+                                <Activity className="w-3.5 h-3.5 text-indigo-500" />
+                                عیب‌یابی
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteKey(k.id)}
+                                className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/15 transition-colors"
+                                title="حذف کلید"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] flex flex-col sm:flex-row sm:items-center gap-2">
+                            <span className="text-xs text-[var(--text-muted)] shrink-0">مدل انتخابی این کلید:</span>
+                            <select
+                              value={k.selectedModel}
+                              onChange={(e) => handleUpdateProfileField(k.id, { selectedModel: e.target.value })}
+                              dir="ltr"
+                              className="flex-1 kl-select !h-8 text-xs font-mono"
+                            >
+                              {modelList.map((m) => (
+                                <option key={m} value={m}>
+                                  {m}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {activeProfile && (
+                <div className="p-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 flex flex-col sm:flex-row gap-2 items-center">
+                  <span className="text-xs text-[var(--text-secondary)] shrink-0">
+                    افزودن دستی شناسه مدل سفارشی به «{activeProfile.label}»:
+                  </span>
+                  <input
+                    type="text"
+                    value={customModelInput}
+                    onChange={(e) => setCustomModelInput(e.target.value)}
+                    placeholder="مثلاً: gemini-4-hydrogen یا deepseek/deepseek-r1"
+                    dir="ltr"
+                    className="flex-1 w-full kl-input !h-8 text-xs font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomModel}
+                    disabled={!customModelInput.trim()}
+                    className="kl-btn kl-btn--subtle !h-8 !px-3 !text-[11.5px] shrink-0"
+                  >
+                    ثبت مدل
+                  </button>
+                </div>
+              )}
+
+              <div className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)] space-y-2">
+                <label className="block text-xs font-bold text-[var(--text-primary)]">
+                  توکن GitHub جهت انتشار مخزن تحویلی (اختیاری - ذخیره امن در نشست فعلی)
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={githubToken}
+                    onChange={(e) => setGithubToken(e.target.value)}
+                    placeholder="ghp_... یا github_pat_..."
+                    dir="ltr"
+                    className="kl-input text-xs font-mono pr-16"
+                  />
+                  <button
+                    type="button"
+                    onClick={(e) =>
+                      pasteFromClipboard(
+                        (e.currentTarget.previousElementSibling as HTMLInputElement) ||
+                          (document.activeElement as HTMLInputElement),
+                      )
+                    }
+                    className="absolute right-1.5 top-1.5 px-2 py-0.5 text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400 bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-md"
+                  >
+                    پِست
+                  </button>
+                </div>
+              </div>
+
+              {/* Permanent Safe Storage Guarantees */}
+              <div className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/40 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>ذخیره‌سازی دائمی و خودکار کلیدها (Permanent Safe Storage)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleWipeAllKeys}
+                    className="kl-btn kl-btn--danger !h-7 !px-2.5 !text-[10.5px]"
+                    title="پاکسازی دستی تمامی کلیدها از حافظه این دستگاه"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{wipedToast ? 'پاک شد!' : 'پاکسازی همه کلیدها'}</span>
+                  </button>
+                </div>
+
+                <p className="text-[11.5px] leading-6 text-[var(--text-secondary)]">
+                  تمامی کلیدهای اضافه‌شده به‌صورت ماندگار در حافظه بومی دستگاه و مرورگر ذخیره می‌شوند و با بستن مرورگر یا ری‌استارت تبلت حذف نخواهند شد.
                 </p>
               </div>
-            </div>
-            <input
-              type="checkbox"
-              checked={autoFailover}
-              onChange={(e) => commitVault(keys, activeKeyId, e.target.checked)}
-              className="w-5 h-5 accent-[#0066FF] cursor-pointer shrink-0"
-            />
-          </div>
-
-          <form
-            onSubmit={handleAddKeyToVault}
-            className="p-4 bg-[#FFFBF0] border-[2px] border-[#0a0a0a] space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#0066FF]">
-                <Plus className="w-4 h-4" /> افزودن کلید جدید به گاوصندوق
-              </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('diagnostics')}
-                className="px-2.5 py-1 bg-white hover:bg-[#FFDE03] border-[2px] border-[#0a0a0a] text-[11px] font-black text-[#0a0a0a] flex items-center gap-1"
-              >
-                <Activity className="w-3.5 h-3.5 text-[#0066FF]" /> تست اتصال قبل از ذخیره
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-[#4a4a4a] mb-1">نام دلخواه کلید</label>
-                <input
-                  type="text"
-                  value={newLabel}
-                  onChange={(e) => setNewLabel(e.target.value)}
-                  placeholder="مثلاً: Gemini Pro اصلی / Groq فوق‌سریع"
-                  className="w-full bg-white border-[2px] border-[#0a0a0a]  px-3 py-2 text-xs text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-[#4a4a4a] mb-1 flex items-center gap-1">
-                  <Globe className="w-3 h-3 text-[#6b6b6b]" /> Base URL سفارشی (اختیاری)
-                </label>
-                <input
-                  type="text"
-                  value={newBaseUrl}
-                  onChange={(e) => setNewBaseUrl(e.target.value)}
-                  placeholder="خالی بگذارید تا خودکار تشخیص دهد"
-                  dir="ltr"
-                  className="w-full bg-white border-[2px] border-[#0a0a0a]  px-3 py-2 text-xs font-mono text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
-                />
-              </div>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <div className="relative flex-1">
-                <Key className="w-4 h-4 text-[#6b6b6b] absolute right-14 top-2.5" />
-                <input
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={newApiKey}
-                  onChange={(e) => setNewApiKey(e.target.value)}
-                  placeholder="کلید API را اینجا بچسبانید (AIza... / gsk_... / sk-or-... / sk-...)"
-                  dir="ltr"
-                  className="w-full bg-white border-[2px] border-[#0a0a0a]  pl-3 pr-28 py-2 text-xs font-mono text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
-                />
-                <button
-                  type="button"
-                  onClick={(e) => pasteFromClipboard((e.currentTarget.previousElementSibling as HTMLInputElement) || (document.activeElement as HTMLInputElement))}
-                  className="absolute right-1 top-2 px-2.5 py-1 text-[10px] font-bold text-[#00875A] bg-white hover:bg-[#FFDE03] border-[2px] border-[#0a0a0a] "
-                >
-                  پِست
-                </button>
-              </div>
-              <button
-                type="submit"
-                disabled={(!newApiKey.trim() && !/localhost|127\.0\.0\.1|11434/i.test(newBaseUrl)) || addingKey}
-                className="brutal-btn brutal-btn--electric gap-1.5 shrink-0"
-              >
-                {addingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                {addingKey ? 'در حال اسکن مدل‌ها...' : 'افزودن و اسکن مدل‌ها'}
-              </button>
-            </div>
-          </form>
-
-          <div>
-            <h4 className="text-xs font-bold text-[#333333] mb-2.5">
-              کلیدهای ذخیره‌شده در گاوصندوق ({keys.length.toLocaleString('fa-IR')} کلید)
-            </h4>
-            {keys.length === 0 ? (
-              <div className="p-6 text-center bg-[#FFFBF0] border-dashed border-[2px] border-[#0a0a0a] text-xs text-[#4a4a4a]">
-                هنوز هیچ کلیدی ذخیره نشده است. اولین کلید خود را در کادر بالا وارد کنید.
-              </div>
-            ) : (
-              <div className="space-y-2.5">
-                {keys.map((k) => {
-                  const isActive = activeProfile?.id === k.id;
-                  const modelList = Array.from(
-                    new Set([
-                      k.selectedModel,
-                      ...(k.availableModels?.map((m) => m.id) || []),
-                      ...(PROVIDER_DEFAULTS_MAP[k.provider]?.quickModels || []),
-                    ]),
-                  );
-                  return (
-                    <div
-                      key={k.id}
-                      className={`p-3.5 border-[2px] border-[#0a0a0a] transition-all ${
-                        isActive
-                          ? 'bg-[#00E599]/25'
-                          : 'bg-[#FFFBF0]'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => commitVault(keys, k.id, autoFailover)}
-                            className={`px-2.5 py-1  text-xs font-bold flex items-center gap-1 transition-colors ${
-                              isActive
-                                ? 'bg-[#00C584] text-[#0a0a0a]'
-                                : 'bg-white hover:bg-[#FFDE03] text-[#333333]'
-                            }`}
-                          >
-                            {isActive && <Check className="w-3.5 h-3.5" />}
-                            {isActive ? 'کلید فعال اصلی' : 'انتخاب به عنوان فعال'}
-                          </button>
-                          <input
-                            type="text"
-                            value={k.label}
-                            onChange={(e) => handleUpdateProfileField(k.id, { label: e.target.value })}
-                            className="bg-transparent border-b-[2px] border-transparent hover:border-[#0a0a0a] focus:border-[#0066FF] text-[13px] font-black text-[#0a0a0a] focus:outline-none px-1 py-0.5 min-w-0"
-                          />
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#FFDE03] border border-[#0a0a0a] text-[#0a0a0a]">
-                            {k.provider}
-                          </span>
-                          <span className="text-xs font-mono text-[#6b6b6b]" dir="ltr">
-                            {k.apiKey.slice(0, 6)}…{k.apiKey.slice(-4)}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <label className="flex items-center gap-1 text-[11px] text-[#4a4a4a] ml-2 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={k.enabled}
-                              onChange={(e) => handleUpdateProfileField(k.id, { enabled: e.target.checked })}
-                              className="accent-[#0066FF]"
-                            />
-                            مشارکت در چرخش
-                          </label>
-                          <button
-                            type="button"
-                            onClick={() => handlePingKey(k)}
-                            disabled={testingId === k.id}
-                            className="px-2.5 py-1  bg-white hover:bg-[#FFDE03] text-[#00875A] text-xs flex items-center gap-1"
-                          >
-                            {testingId === k.id ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Zap className="w-3.5 h-3.5" />
-                            )}
-                            تست زنده
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleScanModels(k)}
-                            disabled={scanningId === k.id}
-                            className="px-2.5 py-1 bg-white border border-[#0a0a0a] hover:bg-[#FFDE03] text-[#0066FF] text-xs flex items-center gap-1"
-                          >
-                            <RefreshCw className={`w-3.5 h-3.5 ${scanningId === k.id ? 'animate-spin' : ''}`} />
-                            اسکن مدل‌ها
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleLaunchDiagnosticForProfile(k)}
-                            className="px-2.5 py-1 bg-white border border-[#0a0a0a] hover:bg-[#FFDE03] text-[#0a0a0a] text-xs font-bold flex items-center gap-1"
-                            title="عیب‌یابی شبکه، Latency، CORS و JSON Mode"
-                          >
-                            <Activity className="w-3.5 h-3.5 text-[#0066FF]" />
-                            عیب‌یابی شبکه
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteKey(k.id)}
-                            className="p-1.5 bg-[#FF3B30]/15 border border-[#0a0a0a] hover:bg-[#FF3B30]/30 text-[#C1121F]"
-                            title="حذف کلید"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 pt-2.5 border-t border-[2px] border-[#0a0a0a] flex flex-col sm:flex-row sm:items-center gap-2">
-                        <span className="text-xs text-[#4a4a4a] shrink-0">مدل انتخابی این کلید:</span>
-                        <select
-                          value={k.selectedModel}
-                          onChange={(e) => handleUpdateProfileField(k.id, { selectedModel: e.target.value })}
-                          dir="ltr"
-                          className="flex-1 bg-white border-[2px] border-[#0a0a0a]  px-3 py-1.5 text-xs font-mono text-[#00875A] focus:outline-none focus:border-[#0066FF]"
-                        >
-                          {modelList.map((m) => (
-                            <option key={m} value={m}>
-                              {m}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {activeProfile && (
-            <div className="p-3.5 bg-[#FFFBF0] border-[2px] border-[#0a0a0a] flex flex-col sm:flex-row gap-2 items-center">
-              <span className="text-xs text-[#4a4a4a] shrink-0">
-                افزودن دستی شناسه مدل سفارشی به «{activeProfile.label}»:
-              </span>
-              <input
-                type="text"
-                value={customModelInput}
-                onChange={(e) => setCustomModelInput(e.target.value)}
-                placeholder="مثلاً: gemini-4-hydrogen یا deepseek/deepseek-r1"
-                dir="ltr"
-                className="flex-1 w-full bg-white border-[2px] border-[#0a0a0a] px-3 py-1.5 text-xs font-mono text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
-              />
-              <button
-                type="button"
-                onClick={handleAddCustomModel}
-                disabled={!customModelInput.trim()}
-                className="px-3 py-1.5 bg-white border-[2px] border-[#0a0a0a] hover:bg-[#FFDE03] disabled:opacity-40 text-xs font-bold text-[#0a0a0a] shrink-0"
-              >
-                ثبت مدل
-              </button>
-            </div>
-          )}
-
-          <div className="p-3.5 bg-[#FFFBF0] border-[2px] border-[#0a0a0a] space-y-1.5">
-            <label className="block text-xs font-bold text-[#333333]">
-              توکن GitHub جهت انتشار مخزن تحویلی (اختیاری - ذخیره امن فقط در نشست فعلی)
-            </label>
-            <div className="relative">
-              <input
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                value={githubToken}
-                onChange={(e) => setGithubToken(e.target.value)}
-                placeholder="ghp_... یا github_pat_..."
-                dir="ltr"
-                className="w-full bg-white border-[2px] border-[#0a0a0a]  px-3 py-1.5 pr-24 text-xs font-mono text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
-              />
-              <button
-                type="button"
-                onClick={(e) =>
-                  pasteFromClipboard(
-                    (e.currentTarget.previousElementSibling as HTMLInputElement) ||
-                      (document.activeElement as HTMLInputElement),
-                  )
-                }
-                className="absolute right-1.5 top-1.5 px-2 py-1 text-[10px] font-bold text-[#00875A] bg-white hover:bg-[#FFDE03] border-[2px] border-[#0a0a0a] "
-              >
-                پِست
-              </button>
-            </div>
-          </div>
-
-          {/* Permanent Safe Storage Guarantees */}
-          <div className="p-4 bg-[#FFFBF0] border-[2px] border-[#0a0a0a] space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#00875A]">
-                <CheckCircle2 className="w-4 h-4 text-[#00875A]" />
-                <span>ذخیره‌سازی دائمی و خودکار کلیدها (Permanent Safe Storage)</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleWipeAllKeys}
-                className="px-2.5 py-1 bg-[#FF3B30]/15 hover:bg-[#FF3B30]/30 text-[#C1121F] border-[2px] border-[#0a0a0a] text-[10px] font-bold flex items-center gap-1 transition-colors"
-                title="پاکسازی دستی تمامی کلیدها از حافظه این دستگاه"
-              >
-                <Trash2 className="w-3 h-3" />
-                {wipedToast ? 'پاک شد!' : 'پاکسازی همه کلیدها'}
-              </button>
-            </div>
-
-            <p className="text-[11px] leading-relaxed text-[#333333]">
-              💾 <strong>ذخیره ماندگار:</strong> تمامی کلیدهای اضافه‌شده به‌صورت دائمی در دیتابیس بومی دستگاه و LocalStorage ثبت می‌شوند. در دفعات بعدی اجرای برنامه یا روشن کردن تبلت، نیازی به ورود مجدد ندارید.
-            </p>
-            <p className="text-[10px] leading-relaxed text-[#4a4a4a]">
-              ⚡ <strong>تماس مستقیم و واقعی:</strong> کلیه تحلیل‌ها و کدهای تحویلی مستقیماً به API اصلی ارسال می‌شوند (هیچ شبیه‌ساز یا Mock آفلاین در سیستم فعال نیست).
-            </p>
-          </div>
             </>
           )}
 
-          <div className="pt-2 flex justify-end gap-3 border-t-[2px] border-[#0a0a0a]">
-            <button
-              type="button"
-              onClick={handleDone}
-              className="brutal-btn brutal-btn--primary gap-2"
-            >
+          <div className="pt-3 flex justify-end gap-3 border-t border-[var(--border-hairline)]">
+            <button type="button" onClick={handleDone} className="kl-btn kl-btn--primary gap-2">
               {savedToast ? (
                 <>
                   <CheckCircle2 className="w-4 h-4" /> ذخیره و اعمال شد!

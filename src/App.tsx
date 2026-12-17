@@ -19,6 +19,7 @@ import { GuidedTourModal } from './components/GuidedTourModal';
 import { GitHubDispatcher } from './components/GitHubDispatcher';
 import { GitHubWorkflowManager } from './components/GitHubWorkflowManager';
 import { SettingsModal } from './components/SettingsModal';
+import { BrutalModal } from './components/brutalist/Modal';
 import { BarChart3 } from 'lucide-react';
 import { FreelanceJob, AIAnalysis, ActivityLogItem, UserSettings, PriorityLevel } from './types';
 import { categorizeJobWithGemini } from './utils/geminiCategorizer';
@@ -176,7 +177,7 @@ const Layout: React.FC<{
   }, []);
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col transition-colors duration-150">
+    <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] flex flex-col transition-colors duration-150">
       <BrutalHeader
         onOpenSettings={props.onOpenSettings}
         onOpenCommandPalette={props.onOpenCommandPalette}
@@ -196,7 +197,7 @@ const Layout: React.FC<{
       <div className="flex flex-1 max-w-[1600px] w-full mx-auto">
         <BrutalSidebar collapsed={sidebarCollapsed} onToggle={()=>setSidebarCollapsed(v=>!v)} jobs={props.jobs} logs={props.logs} feed={props.feed} onOpenSettings={props.onOpenSettings} />
 
-        <main className="flex-1 min-w-0 p-3 lg:p-5 pb-20 lg:pb-5">
+        <main className="flex-1 min-w-0 p-4 lg:p-6 pb-20 lg:pb-6">
           <Routes>
             <Route path="/" element={<Navigate to="/hunt" replace />} />
             <Route path="/hunt" element={
@@ -265,11 +266,11 @@ const Layout: React.FC<{
             <Route
               path="*"
               element={
-                <div className="mx-auto max-w-[520px] px-4 py-10 text-center">
-                  <div className="border-[3px] border-[#0a0a0a] bg-white p-5 shadow-[6px_6px_0px_0px_#000]">
-                    <h2 className="text-[16px] font-black">صفحه پیدا نشد</h2>
-                    <p className="mt-1 text-[11.5px] font-bold text-[#555]">مسیر درخواستی وجود ندارد.</p>
-                    <Link to="/hunt" className="mt-3 inline-block border-[2.5px] border-[#0a0a0a] bg-[#FFDE03] px-3 py-1.5 text-[12px] font-black">
+                <div className="mx-auto max-w-[480px] px-4 py-12 text-center">
+                  <div className="kl-panel p-6">
+                    <h2 className="text-[16px] font-bold text-[var(--text-primary)]">صفحه پیدا نشد</h2>
+                    <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">مسیر درخواستی وجود ندارد.</p>
+                    <Link to="/hunt" className="mt-4 kl-btn kl-btn--primary kl-btn--sm inline-flex">
                       بازگشت به شکار
                     </Link>
                   </div>
@@ -343,7 +344,7 @@ export default function App() {
   }, []);
 
   useEffect(()=>{ const unsub = subscribeVaultChanges(()=> setAiAvailable(hasConfiguredBrowserKey() || serverAiAvailable)); return unsub; }, [serverAiAvailable]);
-  const [logs, setLogs] = useState<ActivityLogItem[]>([{ id:'log-1', timestamp: new Date().toLocaleTimeString('fa-IR', { hour:'2-digit', minute:'2-digit' }), type:'scan', message:'موتور v4 نئو-بروتالیست (اسکن عمیق + گاوصندوق دائمی + استودیو ۳ مرحله‌ای) آماده است.' }]);
+  const [logs, setLogs] = useState<ActivityLogItem[]>([{ id:'log-1', timestamp: new Date().toLocaleTimeString('fa-IR', { hour:'2-digit', minute:'2-digit' }), type:'scan', message:'موتور هوشمند رادار و کارگاه تحویل آماده است.' }]);
   const socketRef = useRef<Socket | null>(null);
   const [socketConnected, setSocketConnected] = useState<boolean>(false);
   const [socketError, setSocketError] = useState<string | null>(null);
@@ -623,11 +624,11 @@ const InnerApp: React.FC<{ s: AppScope }> = ({ s }) => {
   return (
     <>
       {socketError && (
-        <div className="bg-[#FF3B30] border-b-[3px] border-black text-white px-4 py-2 text-xs font-bold flex items-center justify-between gap-3">
+        <div className="bg-red-600 border-b border-red-700 text-white px-4 py-2 text-xs font-medium flex items-center justify-between gap-3">
           <div className="flex items-center gap-2"><WifiOff className="w-4 h-4" /> {socketError}</div>
           <div className="flex items-center gap-2">
-            <button onClick={handleManualReconnect} disabled={isReconnecting} className="px-3 py-1 bg-white text-black border-[2px] border-black font-black text-[11px] flex items-center gap-1"><RefreshCw className={`w-3 h-3 ${isReconnecting?'animate-spin':''}`} /> تلاش مجدد</button>
-            <button onClick={()=>setSocketError(null)} className="w-7 h-7 bg-black text-white border border-white flex items-center justify-center"><X className="w-4 h-4" /></button>
+            <button onClick={handleManualReconnect} disabled={isReconnecting} className="px-3 py-1 rounded-lg bg-white text-slate-900 font-semibold text-[11px] flex items-center gap-1 hover:bg-slate-100 transition-colors"><RefreshCw className={`w-3 h-3 ${isReconnecting?'animate-spin':''}`} /> تلاش مجدد</button>
+            <button onClick={()=>setSocketError(null)} aria-label="بستن" className="w-7 h-7 rounded-lg bg-white/15 text-white hover:bg-white/25 flex items-center justify-center transition-colors"><X className="w-4 h-4" /></button>
           </div>
         </div>
       )}
@@ -670,14 +671,22 @@ const InnerApp: React.FC<{ s: AppScope }> = ({ s }) => {
         onOpenTour={()=> setIsTourOpen(true)}
       />
 
-      {jobToInit && (
-        <div className="fixed inset-0 z-50 bg-black/60 p-4 flex items-center justify-center">
-          <div className="bg-white border-[3px] border-black shadow-[8px_8px_0px_0px_#000] max-w-2xl w-full p-4">
-            <GitHubWorkflowManager job={jobToInit} githubToken={settings.githubToken} onRepoCreated={(repoUrl)=>{ setJobs(prev=> prev.map(j=> j.id===jobToInit.id ? { ...j, repoUrl } : j)); setJobToInit(null); }} autoStart={false} />
-            <button onClick={()=>setJobToInit(null)} className="mt-3 brutal-btn w-full">بستن</button>
-          </div>
-        </div>
-      )}
+      <BrutalModal
+        isOpen={Boolean(jobToInit)}
+        onClose={() => setJobToInit(null)}
+        title="آماده‌سازی مخزن و گردش‌کار گیت‌هاب"
+        icon={<Cpu className="w-4 h-4 text-indigo-500" />}
+        maxWidth="max-w-2xl"
+      >
+        {jobToInit && (
+          <GitHubWorkflowManager
+            job={jobToInit}
+            githubToken={settings.githubToken}
+            onRepoCreated={(repoUrl)=>{ setJobs(prev=> prev.map(j=> j.id===jobToInit.id ? { ...j, repoUrl } : j)); setJobToInit(null); }}
+            autoStart={false}
+          />
+        )}
+      </BrutalModal>
 
       {selectedJobForAnalysis && (
         <AIEvaluatorModal

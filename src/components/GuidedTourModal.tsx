@@ -73,7 +73,7 @@ const TOUR_STEPS: TourStep[] = [
     headline: 'مدیریت مراحل درآمدزایی، تست Endpoint و اتصال مدل‌های رایگان ۲۰۲۶',
     points: [
       'برد کانبان ۵ مرحله‌ای (شناسایی، ارزیابی، ارسال، پذیرفته، تحویل).',
-      'خزانه کلیدها با پشتیبانی از مدل‌های رایگان DeepSeek R1، Llama 3.3 70B و Gemini 2.5 Flash.',
+      'خزانه کلیدها با پشتیبانی از مدل‌های رایگان DeepSeek، Llama 3.3 70B و Gemini.',
       'ابزار تشخیص شبکه در تنظیمات برای بررسی Latency، CORS و سازگاری Endpointهای سفارشی.',
     ],
     proTip: 'نکته کلیدی: برای دسترسی سریع به همه دستورات و صفحات، هر زمان کلیدهای Ctrl+K را فشار دهید.',
@@ -119,22 +119,24 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({ isOpen, onClos
 
   return (
     <BrutalModal
+      isOpen={isOpen}
       title="راهنمای جامع استودیوی هوشمند کنکلنسر"
       subtitle="آشنایی با ۵ ستون اصلی شکار پروژه، هوش مصنوعی، کدنویسی و تحویل خودکار"
       icon={Compass}
-      variant="accent"
       size="lg"
       onClose={markSeenAndClose}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-black">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold">
             {TOUR_STEPS.map((_, idx) => (
               <button
                 key={idx}
                 type="button"
                 onClick={() => setCurrentStep(idx)}
-                className={`w-7 h-7 border-[2px] border-black flex items-center justify-center font-bold transition-all ${
-                  currentStep === idx ? 'bg-black text-white' : 'bg-[var(--surface)] text-[var(--ink)] hover:bg-[#FFDE03]'
+                className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-all tabular-nums ${
+                  currentStep === idx
+                    ? 'bg-indigo-600 text-white border-transparent'
+                    : 'bg-[var(--surface-card)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 aria-label={`رفتن به گام ${idx + 1}`}
               >
@@ -145,38 +147,22 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({ isOpen, onClos
 
           <div className="flex items-center gap-2">
             {!isLast && (
-              <button
-                type="button"
-                onClick={markSeenAndClose}
-                className="brutal-btn brutal-btn--ghost brutal-btn--sm"
-              >
+              <button type="button" onClick={markSeenAndClose} className="kl-btn kl-btn--ghost kl-btn--sm">
                 رد شدن
               </button>
             )}
             {!isFirst && (
-              <button
-                type="button"
-                onClick={() => setCurrentStep((c) => c - 1)}
-                className="brutal-btn brutal-btn--sm"
-              >
-                <ChevronRight className="w-4 h-4 ml-1" /> قبلی
+              <button type="button" onClick={() => setCurrentStep((c) => c - 1)} className="kl-btn kl-btn--subtle kl-btn--sm">
+                <ChevronRight className="w-4 h-4" /> قبلی
               </button>
             )}
             {!isLast ? (
-              <button
-                type="button"
-                onClick={() => setCurrentStep((c) => c + 1)}
-                className="brutal-btn brutal-btn--primary brutal-btn--sm"
-              >
-                بعدی <ChevronLeft className="w-4 h-4 mr-1" />
+              <button type="button" onClick={() => setCurrentStep((c) => c + 1)} className="kl-btn kl-btn--primary kl-btn--sm">
+                بعدی <ChevronLeft className="w-4 h-4" />
               </button>
             ) : (
-              <button
-                type="button"
-                onClick={markSeenAndClose}
-                className="brutal-btn brutal-btn--primary brutal-btn--sm"
-              >
-                <Check className="w-4 h-4 ml-1" /> شروع به کار
+              <button type="button" onClick={markSeenAndClose} className="kl-btn kl-btn--mint kl-btn--sm">
+                <Check className="w-4 h-4" /> شروع به کار
               </button>
             )}
           </div>
@@ -184,12 +170,8 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({ isOpen, onClos
       }
     >
       <div className="space-y-4">
-        {/* Progress bar */}
-        <div className="h-2 w-full bg-[var(--surface-2)] border-[2px] border-black overflow-hidden">
-          <div
-            className="h-full bg-[#00E599] transition-all duration-200"
-            style={{ width: `${progressPct}%` }}
-          />
+        <div className="h-2 w-full rounded-full bg-[var(--surface-subtle)] border border-[var(--border-hairline)] overflow-hidden">
+          <div className="h-full rounded-full bg-indigo-600 transition-all duration-300" style={{ width: `${progressPct}%` }} />
         </div>
 
         <AnimatePresence mode="wait">
@@ -201,43 +183,37 @@ export const GuidedTourModal: React.FC<GuidedTourModalProps> = ({ isOpen, onClos
             transition={{ duration: 0.16 }}
             className="space-y-4"
           >
-            {/* Step Banner */}
-            <div className="p-4 bg-[var(--paper-2)] border-[2.5px] border-black flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-black text-[#FFDE03] border-[2px] border-black flex items-center justify-center shrink-0">
-                  <Icon className="w-6 h-6" />
-                </div>
-                <div>
-                  <span className="inline-block px-2 py-0.5 bg-[#FFDE03] text-black border border-black text-[10px] font-black uppercase">
-                    {step.badge}
-                  </span>
-                  <h3 className="text-[15px] font-black text-[var(--ink)] mt-0.5">{step.title}</h3>
-                </div>
+            <div className="p-4 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <Icon className="w-5 h-5" />
+              </div>
+              <div>
+                <span className="inline-block px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 text-[10.5px] font-semibold">
+                  {step.badge}
+                </span>
+                <h3 className="text-[15px] font-bold text-[var(--text-primary)] mt-1">{step.title}</h3>
               </div>
             </div>
 
-            {/* Headline */}
-            <p className="text-[13px] font-bold text-[var(--ink)] leading-6 bg-[var(--paper)] p-3 border-[2px] border-black">
+            <p className="text-[13px] font-semibold text-[var(--text-primary)] leading-6 bg-[var(--surface-card)] p-3.5 rounded-xl border border-[var(--border-hairline)]">
               {step.headline}
             </p>
 
-            {/* Bullet points */}
             <div className="space-y-2">
               {step.points.map((pt, i) => (
                 <div
                   key={i}
-                  className="flex items-start gap-2.5 p-3 bg-[var(--surface)] border-[2px] border-black text-[12px] font-medium leading-5"
+                  className="flex items-start gap-2.5 p-3 rounded-xl bg-[var(--surface-subtle)]/50 border border-[var(--border-hairline)] text-[12px] leading-6"
                 >
-                  <span className="w-5 h-5 bg-[#00E599] text-black border border-black flex items-center justify-center shrink-0 font-black text-[11px] mt-0.5">
-                    ✓
+                  <span className="w-5 h-5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3.5 h-3.5" />
                   </span>
-                  <span className="text-[var(--ink)]">{pt}</span>
+                  <span className="text-[var(--text-secondary)]">{pt}</span>
                 </div>
               ))}
             </div>
 
-            {/* Pro Tip */}
-            <div className="p-3 bg-[#FFDE03] text-black border-[2.5px] border-black text-[12px] font-black leading-6">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-800 dark:text-amber-200 text-[12px] font-medium leading-6">
               {step.proTip}
             </div>
           </motion.div>

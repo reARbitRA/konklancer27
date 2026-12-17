@@ -21,7 +21,6 @@ import {
 } from '../utils/customLLMClient';
 import { detectProviderClient, scanModelsDirect } from '../services/browserLLM';
 
-/** fallback نچسباندن کلیپ‌بورد در Internet/file:// / Android WebView */
 async function pasteFromClipboard(inputEl: HTMLInputElement | HTMLTextAreaElement): Promise<void> {
   try {
     const text = await navigator.clipboard.readText();
@@ -33,17 +32,12 @@ async function pasteFromClipboard(inputEl: HTMLInputElement | HTMLTextAreaElemen
       inputEl.setSelectionRange(start + text.length, start + text.length);
     }
   } catch {
-    // clipboard blocked; user can still type
+    // clipboard blocked
   }
 }
 
 interface LiveModelSwitcherProps {
   onOpenFullSettings: () => void;
-  /**
-   * حالت فشرده برای عرض‌های تنگ (تبلت/موبایل): فقط آیکون کلید + وضعیت،
-   * بدون نام مدل. پنل بازشو دقیقاً همان امکانات کامل را دارد، پس هیچ
-   * قابلیتی حذف نمی‌شود؛ فقط جای کمتری در هدر می‌گیرد.
-   */
   compact?: boolean;
 }
 
@@ -65,11 +59,6 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
 
   useEffect(() => {
     if (!open) return;
-    // Use 'click' instead of 'mousedown': on Samsung Galaxy Tab, the keyboard's
-    // clipboard/paste popup and long-press synthesis can fire mousedown *after*
-    // the touch target is already determined, unmounting the dropdown before a
-    // paste can land. Click fires only after the gesture is complete and inside
-    // the dropdown's subtree (or outside of it, which is what we want).
     const onOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -178,7 +167,7 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
     if (!m) return 'بدون مدل';
     const parts = m.split('/');
     const tail = parts[parts.length - 1];
-    return tail.length > 24 ? `${tail.slice(0, 22)}…` : tail;
+    return tail.length > 22 ? `${tail.slice(0, 20)}…` : tail;
   };
 
   const modelOptionsForActive: string[] = activeProfile
@@ -198,40 +187,36 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
         onClick={() => setOpen((v) => !v)}
         aria-label="کلید API و مدل هوش مصنوعی"
         aria-expanded={open}
-        className={`flex items-center justify-center gap-2 border-[2.5px] border-[#0a0a0a] text-[11px] font-black transition-all ${
-          compact ? 'h-[42px] w-[42px] shrink-0' : 'px-2.5 py-1.5'
+        className={`flex items-center justify-center gap-2 rounded-lg border text-[11.5px] font-medium transition-colors ${
+          compact ? 'h-9 w-9 shrink-0' : 'h-8 px-2.5'
         } ${
           activeProfile
-            ? 'bg-white hover:bg-[#FFFBF0] text-[#0a0a0a]'
-            : 'bg-[#FFDE03] hover:bg-[#FFE53A] text-[#0a0a0a]'
+            ? 'bg-[var(--surface-card)] border-[var(--border-hairline)] text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+            : 'bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/20'
         }`}
         title="تعویض آنی کلید API و مدل هوش مصنوعی در هر لحظه"
       >
-        <KeyRound className={`w-3.5 h-3.5 shrink-0 ${activeProfile ? 'text-[#00875A]' : 'text-[#7a5c00]'}`} />
+        <KeyRound className={`w-3.5 h-3.5 shrink-0 ${activeProfile ? 'text-emerald-500' : 'text-amber-500'}`} />
         {compact ? (
-          // در حالت فشرده فقط نقطه‌ی وضعیت نشان داده می‌شود
           <span
             aria-hidden
-            className={`h-1.5 w-1.5 border border-[#0a0a0a] ${activeProfile ? 'bg-[#00E599]' : 'bg-[#FF4D00]'}`}
+            className={`h-1.5 w-1.5 rounded-full ${activeProfile ? 'bg-emerald-500' : 'bg-amber-500'}`}
           />
         ) : activeProfile ? (
           <>
-            <span className="max-w-[95px] truncate font-bold text-[#00875A]">{activeProfile.label}</span>
-            <span className="text-[#6b6b6b]">·</span>
-            <span className="font-mono text-[11px] text-[#1a1a1a] max-w-[130px] truncate" dir="ltr">
+            <span className="max-w-[88px] truncate font-semibold text-emerald-700 dark:text-emerald-400">
+              {activeProfile.label}
+            </span>
+            <span className="text-[var(--text-muted)]">·</span>
+            <span className="font-mono text-[11px] text-[var(--text-secondary)] max-w-[125px] truncate" dir="ltr">
               {shortModelName(activeProfile.selectedModel)}
             </span>
-            {enabledCount > 1 && (
-              <span className="hidden xl:inline-flex items-center px-1.5 py-0.5 border border-[#0a0a0a] bg-[#00E599] text-[#0a0a0a] text-[10px] font-black">
-                {enabledCount.toLocaleString('fa-IR')} کلید
-              </span>
-            )}
           </>
         ) : (
           <span>افزودن کلید API</span>
         )}
         {!compact && (
-          <ChevronDown className={`w-3.5 h-3.5 text-[#4a4a4a] transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} />
         )}
       </button>
 
@@ -239,16 +224,16 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
         <div
           dir="rtl"
           data-testid="model-switcher-panel"
-          className="fixed inset-x-2 bottom-2 max-h-[72vh] lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:left-auto lg:top-full lg:mt-2 lg:w-[430px] lg:max-w-[calc(100vw-1.5rem)] lg:max-h-[calc(100vh-7rem)] overflow-y-auto brutal-scroll bg-white border-[3px] border-[#0a0a0a] shadow-[8px_8px_0px_0px_#000] z-[75] overflow-x-hidden"
+          className="fixed inset-x-3 bottom-3 max-h-[72vh] lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-0 lg:left-auto lg:top-full lg:mt-2 lg:w-[420px] lg:max-w-[calc(100vw-1.5rem)] lg:max-h-[calc(100vh-7rem)] overflow-y-auto kl-scroll bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-2xl shadow-[var(--shadow-dialog)] z-[75] overflow-x-hidden"
         >
-          <div className="px-3 py-2.5 bg-[#0a0a0a] text-[#FFFBF0] border-b-[3px] border-[#0a0a0a] flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#FFDE03]" />
-              <span className="text-[12px] font-black uppercase tracking-wide">سوئیچر زنده کلید و مدل</span>
+              <Sparkles className="w-4 h-4 text-indigo-500" />
+              <span className="text-[12.5px] font-bold text-[var(--text-primary)]">سوئیچر زنده کلید و مدل</span>
             </div>
             <div className="flex items-center gap-2">
               {enabledCount > 1 && vault.autoFailoverKeys && (
-                <span className="inline-flex items-center gap-1 text-[10px] bg-[#00E599] text-[#0a0a0a] border-[2px] border-[#0a0a0a] px-2 py-0.5">
+                <span className="inline-flex items-center gap-1 text-[10.5px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 rounded-full px-2 py-0.5 font-medium">
                   <ShieldCheck className="w-3 h-3" /> چرخش خودکار
                 </span>
               )}
@@ -258,7 +243,7 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
                   setOpen(false);
                   onOpenFullSettings();
                 }}
-                className="text-[11px] font-black flex items-center gap-1 bg-white text-[#0a0a0a] border-[2px] border-[#0a0a0a] px-2 py-1 hover:bg-[#FFDE03]"
+                className="kl-btn kl-btn--subtle !h-7 !px-2 !text-[11px]"
               >
                 <Settings className="w-3 h-3" /> مدیریت کامل
               </button>
@@ -266,22 +251,22 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
           </div>
 
           {feedback && (
-            <div className="px-4 py-2 bg-[#00E599]/25 border-b border-[2px] border-[#0a0a0a] text-[11px] text-[#00875A] flex items-center gap-1.5">
+            <div className="px-4 py-2 bg-emerald-500/10 border-b border-[var(--border-hairline)] text-[11.5px] text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{feedback}</span>
             </div>
           )}
 
-          <div className="p-3.5 space-y-3.5 max-h-[72vh] overflow-y-auto">
+          <div className="p-4 space-y-4 max-h-[70vh] overflow-y-auto kl-scroll">
             <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-semibold text-[#4a4a4a]">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                   ۱. کلیدهای ذخیره‌شده ({vault.profiles.length.toLocaleString('fa-IR')})
                 </span>
                 <button
                   type="button"
                   onClick={() => setShowQuickAdd((v) => !v)}
-                  className="text-[11px] text-[#00875A] hover:text-[#00875A] flex items-center gap-1 font-medium"
+                  className="text-[11.5px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-medium"
                 >
                   <Plus className="w-3.5 h-3.5" /> کلید جدید فوری
                 </button>
@@ -290,14 +275,14 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
               {showQuickAdd && (
                 <form
                   onSubmit={handleQuickAddSubmit}
-                  className="mb-2.5 p-2.5  bg-[#FFFBF0] border-[2px] border-[#0a0a0a] space-y-2"
+                  className="mb-3 p-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)] space-y-2.5"
                 >
                   <input
                     type="text"
                     value={quickLabel}
                     onChange={(e) => setQuickLabel(e.target.value)}
                     placeholder="نام دلخواه (مثلاً Gemini اصلی، Groq سریع...)"
-                    className="w-full bg-white border-[2px] border-[#0a0a0a]  px-2.5 py-1.5 text-xs text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
+                    className="kl-input !h-8 text-xs"
                   />
                   <div className="relative">
                     <input
@@ -306,9 +291,9 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
                       spellCheck={false}
                       value={quickKey}
                       onChange={(e) => setQuickKey(e.target.value)}
-                      placeholder="چسباندن کلید API (AIza... / gsk_... / sk-or-... / sk-...)"
+                      placeholder="چسباندن کلید API (AIza... / gsk_... / sk-or-...)"
                       dir="ltr"
-                      className="w-full bg-white border-[2px] border-[#0a0a0a]  px-2.5 py-1.5 pr-24 text-xs font-mono text-[#0a0a0a] focus:outline-none focus:border-[#0066FF]"
+                      className="kl-input !h-8 pr-16 text-xs font-mono"
                     />
                     <button
                       type="button"
@@ -318,42 +303,42 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
                             (document.activeElement as HTMLInputElement),
                         )
                       }
-                      className="absolute right-1 top-1 px-2 py-0.5 text-[10px] font-bold text-[#00875A] bg-white hover:bg-[#FFDE03] border-[2px] border-[#0a0a0a] "
+                      className="absolute right-1.5 top-1 px-2 py-0.5 rounded-md text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400 bg-[var(--surface-card)] border border-[var(--border-hairline)]"
                     >
                       پِست
                     </button>
                   </div>
                   {quickKey.trim() && (
-                    <div className="text-[10px] text-[#4a4a4a]">
+                    <div className="text-[11px] text-[var(--text-muted)]">
                       سرویس تشخیص داده‌شده:{' '}
-                      <strong className="text-[#00875A]">
+                      <strong className="text-emerald-600 dark:text-emerald-400">
                         {detectProviderClient('', undefined, quickKey.trim())}
                       </strong>
                     </div>
                   )}
-                  <div className="flex justify-end gap-1.5">
+                  <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowQuickAdd(false)}
-                      className="px-2.5 py-1  text-[11px] text-[#4a4a4a] hover:text-[#0a0a0a]"
+                      className="kl-btn kl-btn--ghost !h-7 !px-2.5 !text-[11px]"
                     >
                       انصراف
                     </button>
                     <button
                       type="submit"
                       disabled={!quickKey.trim() || quickAdding}
-                      className="brutal-btn brutal-btn--sm brutal-btn--mint gap-1"
+                      className="kl-btn kl-btn--mint !h-7 !px-2.5 !text-[11px]"
                     >
                       {quickAdding ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
-                      ذخیره، اسکن مدل و فعال‌سازی
+                      ذخیره و فعال‌سازی
                     </button>
                   </div>
                 </form>
               )}
 
               {vault.profiles.length === 0 ? (
-                <div className="p-4 text-center bg-[#FFFBF0] border-dashed border-[2px] border-[#0a0a0a] text-xs text-[#4a4a4a]">
-                  هنوز کلیدی ثبت نشده است. روی «+ کلید جدید فوری» بزنید تا همه کلیدهای خود را یک‌بار برای همیشه ذخیره کنید.
+                <div className="p-4 text-center rounded-xl bg-[var(--surface-subtle)]/50 border border-dashed border-[var(--border-hairline)] text-xs text-[var(--text-muted)]">
+                  هنوز کلیدی ثبت نشده است. روی «کلید جدید فوری» بزنید تا کلید خود را ذخیره کنید.
                 </div>
               ) : (
                 <div className="space-y-1.5">
@@ -364,28 +349,28 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
                         key={k.id}
                         type="button"
                         onClick={() => handleSelectProfile(k.id)}
-                        className={`w-full text-right px-2.5 py-2 border-[2px] border-[#0a0a0a] transition-all flex items-center justify-between ${
+                        className={`w-full text-right px-3 py-2.5 rounded-xl border transition-all flex items-center justify-between ${
                           isSelected
-                            ? 'bg-[#00E599]/30 text-[#0a0a0a] shadow-[2px_2px_0px_0px_#000]'
-                            : 'bg-white hover:bg-[#FFDE03] text-[#333333]'
+                            ? 'bg-emerald-500/10 border-emerald-500/30 text-[var(--text-primary)]'
+                            : 'bg-[var(--surface-card)] border-[var(--border-hairline)] hover:bg-[var(--surface-subtle)] text-[var(--text-secondary)]'
                         }`}
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold truncate">{k.label}</span>
-                            <span className="text-[10px] font-mono px-1 bg-[#FFFBF0] border border-[#0a0a0a] text-[#4a4a4a]">
+                            <span className="text-xs font-bold truncate text-[var(--text-primary)]">{k.label}</span>
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--surface-subtle)] border border-[var(--border-hairline)] text-[var(--text-muted)]">
                               {k.provider}
                             </span>
                           </div>
-                          <div className="text-[11px] font-mono text-[#4a4a4a] truncate mt-0.5" dir="ltr">
+                          <div className="text-[11px] font-mono text-[var(--text-muted)] truncate mt-0.5" dir="ltr">
                             {k.selectedModel}
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0 mr-2">
-                          <span className="text-[10px] font-mono text-[#6b6b6b]" dir="ltr">
+                          <span className="text-[10.5px] font-mono text-[var(--text-muted)] tabular-nums" dir="ltr">
                             …{k.apiKey.slice(-4)}
                           </span>
-                          {isSelected && <Check className="w-4 h-4 text-[#00875A]" />}
+                          {isSelected && <Check className="w-4 h-4 text-emerald-500" />}
                         </div>
                       </button>
                     );
@@ -395,23 +380,23 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
             </div>
 
             {activeProfile && (
-              <div className="pt-2 border-t border-[2px] border-[#0a0a0a]">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[11px] font-semibold text-[#4a4a4a]">
+              <div className="pt-3 border-t border-[var(--border-hairline)]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11.5px] font-semibold text-[var(--text-secondary)]">
                     ۲. تغییر آنی مدل روی «{activeProfile.label}»
                   </span>
                   <button
                     type="button"
                     onClick={handleScanModelsForActive}
                     disabled={scanningId === activeProfile.id}
-                    className="text-[11px] text-[#0066FF] hover:text-[#0066FF] flex items-center gap-1"
+                    className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
                   >
                     <RefreshCw className={`w-3 h-3 ${scanningId === activeProfile.id ? 'animate-spin' : ''}`} />
                     بروزرسانی لیست مدل‌ها
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 gap-1 max-h-44 overflow-y-auto pr-0.5" dir="ltr">
+                <div className="grid grid-cols-1 gap-1.5 max-h-44 overflow-y-auto kl-scroll pr-0.5" dir="ltr">
                   {modelOptionsForActive.map((m: string) => {
                     const active = m === activeProfile.selectedModel;
                     return (
@@ -419,14 +404,14 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
                         key={m}
                         type="button"
                         onClick={() => handleSelectModel(m)}
-                        className={`px-2.5 py-1.5 text-left font-mono text-xs flex items-center justify-between transition-colors ${
+                        className={`px-3 py-1.5 rounded-lg text-left font-mono text-xs flex items-center justify-between border transition-colors ${
                           active
-                            ? 'bg-[#0066FF]/15 border-[2px] border-[#0a0a0a] text-[#0066FF] font-semibold'
-                            : 'bg-[#FFFBF0] hover:bg-[#FFDE03] text-[#0a0a0a] border-[2px] border-[#0a0a0a]'
+                            ? 'bg-indigo-500/12 border-indigo-500/30 text-indigo-700 dark:text-indigo-300 font-semibold'
+                            : 'bg-[var(--surface-subtle)]/50 border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         <span className="truncate">{m}</span>
-                        {active && <Check className="w-3.5 h-3.5 text-[#0066FF] shrink-0 ml-2" />}
+                        {active && <Check className="w-3.5 h-3.5 text-indigo-500 shrink-0 ml-2" />}
                       </button>
                     );
                   })}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Octokit } from 'octokit';
-import { GitBranch, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { GitBranch, Loader2, AlertCircle } from 'lucide-react';
 import { FreelanceJob } from '../types';
 
 interface GitHubWorkflowManagerProps {
@@ -16,7 +16,6 @@ export const GitHubWorkflowManager: React.FC<GitHubWorkflowManagerProps> = ({
   job,
   githubToken,
   githubUseSSH = false,
-  githubSSHKey = '',
   onRepoCreated,
   autoStart = false,
 }) => {
@@ -35,29 +34,13 @@ export const GitHubWorkflowManager: React.FC<GitHubWorkflowManagerProps> = ({
       const repoName = `auto-${job.platformKey}-${job.id}`;
       let repoUrl = '';
 
-      if (githubUseSSH) {
-        // Logic for SSH Repo creation via API needs octokit authentication still
-        // or a server-side route. Assuming octokit auth works with token,
-        // we use token to create, then setup via SSH.
-        if (!githubToken) {
-          throw new Error('برای ایجاد مخزن، توکن PAT الزامی است.');
-        }
-        const octokit = new Octokit({ auth: githubToken });
-        const { data: repo } = await octokit.rest.repos.createForAuthenticatedUser({
-          name: repoName,
-          private: true,
-          auto_init: true,
-        });
-        repoUrl = repo.html_url;
-      } else {
-        const octokit = new Octokit({ auth: githubToken });
-        const { data: repo } = await octokit.rest.repos.createForAuthenticatedUser({
-          name: repoName,
-          private: true,
-          auto_init: true,
-        });
-        repoUrl = repo.html_url;
-      }
+      const octokit = new Octokit({ auth: githubToken });
+      const { data: repo } = await octokit.rest.repos.createForAuthenticatedUser({
+        name: repoName,
+        private: true,
+        auto_init: true,
+      });
+      repoUrl = repo.html_url;
       
       onRepoCreated(repoUrl);
     } catch (err: any) {
@@ -71,19 +54,23 @@ export const GitHubWorkflowManager: React.FC<GitHubWorkflowManagerProps> = ({
     if (autoStart && !loading && !error) {
       initWorkflow();
     }
-  }, [autoStart]);
+  }, [autoStart]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="p-4 bg-white border-[2px] border-[#0a0a0a]  space-y-3">
-      <h3 className="text-sm font-bold text-[#0a0a0a] flex items-center gap-2">
-        <GitBranch className="h-4 w-4 text-[#0066FF]" />
-        مدیریت ورک‌فلو گیت‌هاب
+    <div className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)] space-y-3">
+      <h3 className="text-sm font-bold text-[var(--text-primary)] flex items-center gap-2">
+        <GitBranch className="h-4 w-4 text-indigo-500" />
+        مدیریت گردش‌کار گیت‌هاب
       </h3>
-      {error && <p className="text-xs text-[#C1121F] flex items-center gap-1"><AlertCircle className="h-3 w-3"/> {error}</p>}
+      {error && (
+        <p className="text-xs text-red-600 dark:text-red-400 flex items-center gap-1 font-medium">
+          <AlertCircle className="h-3.5 w-3.5" /> {error}
+        </p>
+      )}
       <button
         onClick={initWorkflow}
         disabled={loading}
-        className="w-full brutal-btn brutal-btn--primary gap-2"
+        className="w-full kl-btn kl-btn--primary"
       >
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'شروع خودکار مخزن گیت‌هاب'}
       </button>

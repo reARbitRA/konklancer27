@@ -165,7 +165,7 @@ const wantDesc = () => {
 };
 // make sure we are sorting by price, then force desc
 const priceBtn = $$('button').find(b => (b.textContent || '').includes('قیمت / بودجه'));
-const priceCardActive = priceBtn && /bg-\[#00E599\]/.test(priceBtn.className);
+const priceCardActive = priceBtn && (priceBtn.getAttribute('aria-pressed') === 'true' || /bg-(?:\[#00E599\]|emerald-600)/.test(priceBtn.className));
 if (!priceCardActive) { priceBtn.dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await sleep(600); }
 wantDesc(); await sleep(700);
 if (!budgets().filter(v => v !== null).length || budgets().filter(v => v !== null)[0] !== Math.max(...budgets().filter(v => v !== null))) { wantDesc(); await sleep(700); }
@@ -291,20 +291,22 @@ if (switcherBtn) {
   await sleep(400);
 }
 
-// 6c) STYLE AUDIT — every opened dialog must be brutalist, with zero legacy tokens
-const LEGACY = /(?:^|\s)(?:bg|text|border|from|to|via|ring|divide)-(?:slate|indigo|emerald|sky|rose|zinc|neutral)-\d{2,3}|(?:^|\s)rounded-(?:sm|md|lg|xl|2xl)\b/;
+// 6c) STYLE AUDIT — every opened dialog must follow modern precision design, with zero deprecated brutalist tokens
+const DEPRECATED_BRUTALIST = /#FFDE03|border-\[3px\]\s+border-\[#0a0a0a\]|shadow-\[8px_8px_0px_0px_#000\]/;
 const auditRenderedDesign = (label) => {
   const nodes = [...window.document.querySelectorAll('#root *')];
   const bad = [];
   for (const n of nodes) {
-    const cls = n.getAttribute('class') || '';
-    if (LEGACY.test(cls)) bad.push(`${n.tagName.toLowerCase()}.${cls.slice(0, 70)}`);
+    const cls = (n.getAttribute('class') || '') + ' ' + (n.getAttribute('style') || '');
+    if (DEPRECATED_BRUTALIST.test(cls)) bad.push(`${n.tagName.toLowerCase()}.${cls.slice(0, 70)}`);
   }
-  const hasInkBorder = nodes.some(n => /\bborder-\[3px\]/.test(n.getAttribute('class') || ''));
-  const hasHardShadow = nodes.some(n => /\bshadow-\[8px_8px_0px_0px_#000\]/.test(n.getAttribute('class') || ''));
-  check(`[${label}] rendered markup is brutalist (no legacy tokens)`, bad.length === 0, bad.slice(0, 2).join(' | '));
-  check(`[${label}] uses hard border + offset shadow`, hasInkBorder && hasHardShadow,
-        `border3px=${hasInkBorder} shadow=${hasHardShadow}`);
+  const hasModernShell = nodes.some(n => {
+    const cls = n.getAttribute('class') || '';
+    return /\b(?:kl-card|kl-panel|rounded-xl|rounded-2xl|border-\[var\(--border-hairline\)\)|border-neutral-200)\b/.test(cls);
+  });
+  check(`[${label}] rendered markup is clean (no deprecated brutalist tokens)`, bad.length === 0, bad.slice(0, 2).join(' | '));
+  check(`[${label}] uses modern precision styling (hairline borders / rounded panels)`, hasModernShell,
+        `hasModernShell=${hasModernShell}`);
 };
 
 // Settings modal

@@ -22,10 +22,8 @@ import {
   ChevronDown,
   ChevronUp,
   X,
-  Filter,
   Tag,
   Hash,
-  Zap,
   ArrowUp,
   ArrowDown,
   ArrowLeft,
@@ -46,6 +44,7 @@ import { ALL_CATEGORIES, categoryLabel, detectCategory } from '../../shared/taxo
 import { evaluateProjectRelevance } from '../../shared/relevanceEngine';
 import { buildJobsFromRows, fetchHtmlSmart, parsePlatformHtmlClient } from '../services/standaloneFeed';
 import { ProjectInspectorDrawer } from './ProjectInspectorDrawer';
+import { BrutalModal } from './brutalist/Modal';
 import {
   SortBy,
   SortConfig,
@@ -103,19 +102,9 @@ export const JobHunter: React.FC<JobHunterProps> = ({
   const [inspectingJob, setInspectingJob] = useState<FreelanceJob | null>(null);
   const [viewDensity, setViewDensity] = useState<'cards' | 'compact'>('cards');
 
-  // ── SORTING SYSTEM ──
   const [sortConfig, setSortConfig] = useState<SortConfig>(() =>
     readStoredSort(typeof window !== 'undefined' ? window.localStorage : null),
   );
-
-  useEffect(() => {
-    if (!showAddModal) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setShowAddModal(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [showAddModal]);
 
   useEffect(() => {
     const onQuickFilter = (e: Event) => {
@@ -274,14 +263,14 @@ export const JobHunter: React.FC<JobHunterProps> = ({
           count: built.length,
           message:
             built.length > 0
-              ? `${built.length.toLocaleString('fa-IR')} پروژه استخراج و به گاوصندوق دائمی اضافه شد!`
-              : 'صفحه خوانده شد اما کارت پروژه‌ای یافت نشد؛ از تب ۲ یا ۳ استفاده کنید.',
+              ? `${built.length.toLocaleString('fa-IR')} پروژه استخراج و به گاوصندوق دائمی اضافه شد.`
+              : 'صفحه خوانده شد اما کارت پروژه‌ای یافت نشد؛ از تب HTML یا ثبت دستی استفاده کنید.',
         });
         return;
       }
       setUrlScrapeResult({
         success: false,
-        message: 'اتصال مستقیم برقرار نشد؛ لطفاً سورس HTML را در تب ۲ پیست کنید یا دستی ثبت نمایید.',
+        message: 'اتصال مستقیم برقرار نشد؛ لطفاً سورس HTML را در تب دوم وارد کنید یا دستی ثبت نمایید.',
       });
     } catch (err: any) {
       setUrlScrapeResult({ success: false, message: err.message || 'خطا در استخراج' });
@@ -310,7 +299,7 @@ export const JobHunter: React.FC<JobHunterProps> = ({
         count: built.length,
         message:
           built.length > 0
-            ? `${built.length.toLocaleString('fa-IR')} پروژه از HTML استخراج شد!`
+            ? `${built.length.toLocaleString('fa-IR')} پروژه از HTML استخراج شد.`
             : 'کارت پروژه‌ای تشخیص داده نشد.',
       });
       if (built.length > 0) setHtmlInput('');
@@ -321,30 +310,27 @@ export const JobHunter: React.FC<JobHunterProps> = ({
     }
   };
 
-  const sortLabel: Record<SortBy, string> = { default: 'پیش‌فرض', time: 'زمان', price: 'قیمت', type: 'نوع' };
-  const activeSortSummary =
-    sortConfig.by !== 'default' ? `● ${sortLabel[sortConfig.by]} ${sortConfig.dir === 'desc' ? '↓' : '↑'}` : '';
-
   return (
-    <div className="space-y-3.5 max-w-[1600px] mx-auto">
-      {/* ── UNIFIED RADAR CONTROL DOCK (Clutter-free, progressive disclosure) ── */}
-      <div className="brutal-panel">
-        {/* Top Bar */}
-        <div className="brutal-header brutal-header--ink flex-wrap">
-          <div className="flex items-center gap-2 min-w-0">
-            <Zap className="w-4 h-4 text-[#FFDE03] shrink-0" />
-            <span className="truncate">رادار هوشمند شکار و دسته‌بندی پروژه‌ها</span>
-            <span className="px-2 py-0.5 bg-[#FFDE03] text-[#0a0a0a] border border-white text-[10px] font-black shrink-0">
-              {sortedJobs.length.toLocaleString('fa-IR')} پروژه {activeSortSummary}
+    <div className="space-y-4 max-w-[1600px] mx-auto">
+      {/* ── Architectural Control Surface ── */}
+      <div className="kl-panel overflow-hidden">
+        {/* Top Utility Strip */}
+        <div className="px-4 py-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-[14px] font-bold tracking-tight text-[var(--text-primary)] truncate">
+              رادار هوشمند شکار پروژه‌ها
+            </h1>
+            <span className="text-[12px] font-medium text-[var(--text-muted)] tabular-nums shrink-0">
+              {sortedJobs.length.toLocaleString('fa-IR')} پروژه
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setViewDensity((d) => (d === 'cards' ? 'compact' : 'cards'))}
-              className="px-2.5 py-1 bg-white text-[#0a0a0a] border-[2px] border-black text-[11px] font-black flex items-center gap-1 hover:bg-[#FFDE03] transition-colors"
-              title={viewDensity === 'cards' ? 'تغییر به نمای متراکم' : 'تغییر به نمای کارت‌ها'}
+              className="kl-btn kl-btn--ghost !h-8 !px-2.5 !text-[11.5px]"
+              title={viewDensity === 'cards' ? 'نمای متراکم' : 'نمای کارت‌ها'}
             >
               {viewDensity === 'cards' ? <List className="w-3.5 h-3.5" /> : <LayoutGrid className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">{viewDensity === 'cards' ? 'نمای متراکم' : 'نمای کارت‌ها'}</span>
@@ -354,20 +340,18 @@ export const JobHunter: React.FC<JobHunterProps> = ({
               type="button"
               onClick={() => setShowFilters((v) => !v)}
               aria-expanded={showFilters}
-              className={`px-2.5 py-1 border-[2px] border-black text-[11px] font-black flex items-center gap-1 transition-colors ${
-                showFilters || activeAdvancedFilterCount > 0
-                  ? 'bg-[#FFDE03] text-[#0a0a0a]'
-                  : 'bg-white text-[#0a0a0a] hover:bg-[#FFDE03]'
+              className={`kl-btn !h-8 !px-2.5 !text-[11.5px] ${
+                showFilters || activeAdvancedFilterCount > 0 ? 'kl-btn--subtle !border-indigo-500/40 !text-indigo-600 dark:!text-indigo-300' : 'kl-btn--ghost'
               }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>فیلترها</span>
               {activeAdvancedFilterCount > 0 && (
-                <span className="px-1 bg-[#0a0a0a] text-white text-[9px] font-mono">
+                <span className="px-1.5 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-semibold tabular-nums">
                   {activeAdvancedFilterCount}
                 </span>
               )}
-              {showFilters ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+              {showFilters ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
 
             <button
@@ -378,30 +362,31 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                 setUrlScrapeResult(null);
                 setHtmlScrapeResult(null);
               }}
-              className="brutal-btn brutal-btn--primary !h-[28px] !px-2.5 !text-[11px] gap-1"
+              className="kl-btn kl-btn--primary !h-8 !px-3 !text-[11.5px]"
             >
-              <Plus className="w-3.5 h-3.5" /> افزودن پروژه جدید
+              <Plus className="w-3.5 h-3.5" />
+              <span>افزودن پروژه جدید</span>
             </button>
           </div>
         </div>
 
-        {/* Row 1: Quick Search + Relevance Tabs */}
-        <div className="p-3 bg-[var(--surface-2)] border-b-[2px] border-black flex flex-col lg:flex-row lg:items-center gap-2.5">
+        {/* Search + Relevance Segmented Control */}
+        <div className="p-3.5 flex flex-col lg:flex-row lg:items-center gap-3 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--ink-muted)] pointer-events-none" />
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-muted)] pointer-events-none" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="مثلاً: ربات تلگرام، FastAPI، Pandas..."
               aria-label="جستجو در عنوان و مهارت‌ها"
-              className="brutal-input !h-[38px] pr-9 pl-8 text-[12px]"
+              className="kl-input !h-9 pr-9 pl-8 text-[12.5px]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="پاک کردن جستجو"
-                className="absolute left-2 top-1/2 -translate-y-1/2 p-1 hover:bg-[#FFDE03] text-[var(--ink)]"
+                className="absolute left-2 top-1/2 -translate-y-1/2 p-1 rounded-md text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)] transition-colors"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -409,49 +394,57 @@ export const JobHunter: React.FC<JobHunterProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {(
-              [
-                { k: 'relevant', label: `مرتبط (${relevantCount})`, icon: Target, activeCls: 'bg-[#0a0a0a] text-white', idleCls: 'bg-[#00E599] text-[#0a0a0a]' },
-                { k: 'prime', label: `طلایی (${primeCount})`, icon: Gem, activeCls: 'bg-[#0a0a0a] text-white', idleCls: 'bg-[#FFDE03] text-[#0a0a0a]' },
-                { k: 'saved', label: `گاوصندوق (${savedCount})`, icon: Pin, activeCls: 'bg-[#0a0a0a] text-white', idleCls: 'bg-[#8B5CF6] text-white' },
-                { k: 'all', label: `همه (${enrichedJobs.length})`, icon: Layers, activeCls: 'bg-[#0a0a0a] text-white', idleCls: 'bg-white text-[#0a0a0a]' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.k}
-                type="button"
-                onClick={() => setRelevanceFilter(f.k)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 border-[2px] border-[#0a0a0a] text-[11px] font-black transition-all ${
-                  relevanceFilter === f.k
-                    ? `${f.activeCls} shadow-[2px_2px_0px_0px_var(--shadow-ink)]`
-                    : `${f.idleCls} hover:shadow-[2px_2px_0px_0px_var(--shadow-ink)]`
-                }`}
-              >
-                <f.icon className="w-3.5 h-3.5" /> {f.label}
-              </button>
-            ))}
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--surface-card)] border border-[var(--border-hairline)]">
+              {(
+                [
+                  { k: 'relevant', label: `مرتبط (${relevantCount})`, icon: Target },
+                  { k: 'prime', label: `طلایی (${primeCount})`, icon: Gem },
+                  { k: 'saved', label: `گاوصندوق (${savedCount})`, icon: Pin },
+                  { k: 'all', label: `همه (${enrichedJobs.length})`, icon: Layers },
+                ] as const
+              ).map((f) => {
+                const active = relevanceFilter === f.k;
+                return (
+                  <button
+                    key={f.k}
+                    type="button"
+                    onClick={() => setRelevanceFilter(f.k)}
+                    aria-pressed={active}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold transition-all tabular-nums ${
+                      active
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
+                    }`}
+                  >
+                    <f.icon className="w-3.5 h-3.5" />
+                    <span>{f.label}</span>
+                  </button>
+                );
+              })}
+            </div>
 
             {hiddenJunkCount > 0 && relevanceFilter !== 'all' && (
-              <span className="hidden xl:inline-flex px-2 py-1 bg-[#00E599]/30 border border-black text-[10px] font-black">
-                ✓ {hiddenJunkCount.toLocaleString('fa-IR')} نویز مخفی شد
+              <span className="hidden xl:inline-flex items-center px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
+                {hiddenJunkCount.toLocaleString('fa-IR')} مورد نامرتبط پنهان شد
               </span>
             )}
           </div>
         </div>
 
-        {/* Row 2: Compact Tactile Sort Strip */}
-        <div className="px-3 py-2 bg-[var(--surface)] flex flex-wrap items-center gap-2 text-[11px]">
-          <span className="font-black text-[10px] uppercase tracking-wider opacity-70 flex items-center gap-1">
+        {/* Sort & Bulk Expand Strip */}
+        <div className="px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-[11.5px]">
+          <span className="text-[11px] font-semibold text-[var(--text-muted)] flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5" /> مرتب‌سازی:
           </span>
 
           <button
             type="button"
             onClick={() => setSort('time')}
-            className={`px-2.5 py-1.5 border-[2px] border-black font-black flex items-center gap-1.5 transition-all ${
+            aria-pressed={sortConfig.by === 'time'}
+            className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-medium flex items-center gap-1.5 transition-colors ${
               sortConfig.by === 'time'
-                ? 'bg-black text-white shadow-[2px_2px_0px_0px_var(--shadow-ink)]'
-                : 'bg-[var(--surface-2)] hover:bg-[#FFDE03]'
+                ? 'bg-[var(--text-primary)] text-[var(--surface-card)] border-transparent'
+                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Clock className="w-3.5 h-3.5" />
@@ -463,10 +456,11 @@ export const JobHunter: React.FC<JobHunterProps> = ({
           <button
             type="button"
             onClick={() => setSort('type')}
-            className={`px-2.5 py-1.5 border-[2px] border-black font-black flex items-center gap-1.5 transition-all ${
+            aria-pressed={sortConfig.by === 'type'}
+            className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-medium flex items-center gap-1.5 transition-colors ${
               sortConfig.by === 'type'
-                ? 'bg-[#0066FF] text-white shadow-[2px_2px_0px_0px_var(--shadow-ink)]'
-                : 'bg-[var(--surface-2)] hover:bg-[#FFDE03]'
+                ? 'bg-indigo-600 text-white border-transparent'
+                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Tag className="w-3.5 h-3.5" />
@@ -478,10 +472,11 @@ export const JobHunter: React.FC<JobHunterProps> = ({
           <button
             type="button"
             onClick={() => setSort('price')}
-            className={`px-2.5 py-1.5 border-[2px] border-black font-black flex items-center gap-1.5 transition-all ${
+            aria-pressed={sortConfig.by === 'price'}
+            className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-medium flex items-center gap-1.5 transition-colors ${
               sortConfig.by === 'price'
-                ? 'bg-[#00E599] text-black shadow-[2px_2px_0px_0px_var(--shadow-ink)]'
-                : 'bg-[var(--surface-2)] hover:bg-[#00E599]'
+                ? 'bg-emerald-600 text-white border-transparent'
+                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
             }`}
           >
             <DollarSign className="w-3.5 h-3.5" />
@@ -493,12 +488,12 @@ export const JobHunter: React.FC<JobHunterProps> = ({
           <button
             type="button"
             onClick={toggleDir}
-            className="px-2.5 py-1.5 bg-[var(--surface)] border-[2px] border-black hover:bg-[#FFDE03] font-bold flex items-center gap-1"
+            className="px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] font-medium flex items-center gap-1 transition-colors"
             title="تغییر جهت مرتب‌سازی"
           >
             {sortConfig.dir === 'desc' ? (
               <>
-                <ArrowDown className="w-3.5 h-3.5" />{' '}
+                <ArrowDown className="w-3.5 h-3.5" />
                 {sortConfig.by === 'time'
                   ? 'جدیدترین → قدیمی‌ترین'
                   : sortConfig.by === 'price'
@@ -507,7 +502,7 @@ export const JobHunter: React.FC<JobHunterProps> = ({
               </>
             ) : (
               <>
-                <ArrowUp className="w-3.5 h-3.5" />{' '}
+                <ArrowUp className="w-3.5 h-3.5" />
                 {sortConfig.by === 'time'
                   ? 'قدیمی‌ترین → جدیدترین'
                   : sortConfig.by === 'price'
@@ -521,7 +516,7 @@ export const JobHunter: React.FC<JobHunterProps> = ({
             <button
               type="button"
               onClick={resetSort}
-              className="px-2.5 py-1.5 bg-[var(--surface)] border-[2px] border-black font-black hover:bg-black hover:text-white"
+              className="px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium transition-colors"
             >
               بازنشانی
             </button>
@@ -531,7 +526,7 @@ export const JobHunter: React.FC<JobHunterProps> = ({
             <button
               type="button"
               onClick={() => setExpandedAll((v) => !v)}
-              className="px-2.5 py-1.5 bg-[var(--surface)] border-[2px] border-black font-black flex items-center gap-1 hover:bg-[#FFDE03]"
+              className="px-2.5 py-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] font-medium flex items-center gap-1.5 transition-colors"
             >
               {expandedAll ? (
                 <>
@@ -546,7 +541,7 @@ export const JobHunter: React.FC<JobHunterProps> = ({
           </div>
         </div>
 
-        {/* Contextual Advanced Filters Drawer (Collapsed by default to eliminate clutter) */}
+        {/* Progressive Advanced Filters Drawer */}
         <AnimatePresence initial={false}>
           {showFilters && (
             <motion.div
@@ -554,23 +549,23 @@ export const JobHunter: React.FC<JobHunterProps> = ({
               animate={{ height: 'auto', opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.18, ease: 'easeOut' }}
-              className="overflow-hidden border-t-[2.5px] border-black bg-[var(--surface-2)]"
+              className="overflow-hidden border-t border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70"
             >
-              <div className="p-3 grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-5 field-group">
-                  <label className="field-group__label flex items-center justify-between">
-                    <span>پلتفرم مبدا</span>
+              <div className="p-3.5 grid grid-cols-1 md:grid-cols-12 gap-4">
+                <div className="md:col-span-5">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">پلتفرم مبدا</span>
                     {selectedPlatform !== 'all' && (
                       <button
                         type="button"
                         onClick={() => setSelectedPlatform('all')}
-                        className="text-[10px] underline hover:text-[#FFDE03]"
+                        className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
                       >
                         پاک کردن
                       </button>
                     )}
-                  </label>
-                  <div className="flex flex-wrap gap-1.5 p-2.5 bg-[var(--surface)]">
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
                     {(
                       [
                         { key: 'all', label: 'همه' },
@@ -583,8 +578,10 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                         key={item.key}
                         type="button"
                         onClick={() => setSelectedPlatform(item.key)}
-                        className={`px-2.5 py-1 border-[2px] border-black text-[11px] font-black transition-colors ${
-                          selectedPlatform === item.key ? 'bg-black text-white' : 'bg-[var(--surface)] hover:bg-[#FFDE03]'
+                        className={`px-3 py-1.5 rounded-lg border text-[11.5px] font-medium transition-colors ${
+                          selectedPlatform === item.key
+                            ? 'bg-indigo-600 text-white border-transparent'
+                            : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {item.label}
@@ -593,20 +590,20 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                   </div>
                 </div>
 
-                <div className="md:col-span-7 field-group">
-                  <label className="field-group__label flex items-center justify-between">
-                    <span>دسته‌بندی تخصصی</span>
+                <div className="md:col-span-7">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold text-[var(--text-muted)]">دسته‌بندی تخصصی</span>
                     {selectedCategory !== 'all' && (
                       <button
                         type="button"
                         onClick={() => setSelectedCategory('all')}
-                        className="text-[10px] underline hover:text-[#FFDE03]"
+                        className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline"
                       >
                         پاک کردن
                       </button>
                     )}
-                  </label>
-                  <div className="p-2.5 bg-[var(--surface)] flex flex-wrap gap-1.5 max-h-[96px] overflow-y-auto brutal-scroll">
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 max-h-[96px] overflow-y-auto kl-scroll pl-1">
                     {[
                       { key: 'all', label: 'همه' } as any,
                       ...ALL_CATEGORIES.filter((c) => c.key !== 'other').map((c) => ({ key: c.key, label: c.fa })),
@@ -615,10 +612,10 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                         key={cat.key}
                         type="button"
                         onClick={() => setSelectedCategory(cat.key)}
-                        className={`px-2 py-1 border-[1.5px] border-black text-[10px] font-bold transition-colors ${
+                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors ${
                           selectedCategory === cat.key
-                            ? 'bg-[#FFDE03] text-black'
-                            : 'bg-[var(--surface)] text-[var(--ink-muted)] hover:bg-[var(--surface-2)]'
+                            ? 'bg-indigo-600 text-white border-transparent'
+                            : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
                         }`}
                       >
                         {cat.label}
@@ -632,20 +629,21 @@ export const JobHunter: React.FC<JobHunterProps> = ({
         </AnimatePresence>
       </div>
 
-      {/* ── PROJECT FEED GRID / COMPACT LIST ── */}
+      {/* ── Project Feed Grid / List ── */}
       <div
         className={
           viewDensity === 'compact'
-            ? 'grid grid-cols-1 gap-2'
-            : 'grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3'
+            ? 'grid grid-cols-1 gap-2.5'
+            : 'grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3.5'
         }
       >
         {sortedJobs.length === 0 ? (
-          <div className="md:col-span-2 2xl:col-span-3 brutal-panel p-10 text-center bg-[var(--surface)]">
-            <div className="w-16 h-16 mx-auto bg-[#FFDE03] text-black border-[2.5px] border-black flex items-center justify-center mb-4">
-              <Search className="w-8 h-8" />
+          <div className="md:col-span-2 2xl:col-span-3 kl-panel p-12 text-center">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-3">
+              <Search className="w-6 h-6" />
             </div>
-            <p className="text-[14px] font-black">هیچ پروژه‌ای مطابق فیلترها یافت نشد</p>
+            <p className="text-[14px] font-bold text-[var(--text-primary)]">هیچ پروژه‌ای مطابق فیلترها یافت نشد</p>
+            <p className="mt-1 text-[12px] text-[var(--text-muted)]">فیلترهای فعلی را پاک کنید یا عبارت جست‌وجو را تغییر دهید.</p>
             <button
               type="button"
               onClick={() => {
@@ -654,7 +652,7 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                 setSelectedCategory('all');
                 setRelevanceFilter('relevant');
               }}
-              className="mt-3 brutal-btn brutal-btn--sm"
+              className="mt-4 kl-btn kl-btn--subtle kl-btn--sm"
             >
               بازنشانی فیلترها
             </button>
@@ -665,42 +663,47 @@ export const JobHunter: React.FC<JobHunterProps> = ({
             const isExpanded = expandedAll || expandedJobId === job.id;
             const timeMins = parsePostedTimeMinutes(job.postedTime, job.scrapedAt);
             const isCompact = viewDensity === 'compact' && !isExpanded;
+            const catText = categoryLabel(job.categoryKey) || job.category;
 
             return (
-              <div
+              <article
                 key={job.id}
-                className={`job-brutal flex flex-col ${
-                  isProtected ? 'job-brutal--pinned' : job.relevanceTier === 'prime' ? 'job-brutal--prime' : ''
+                data-testid="job-card"
+                className={`kl-card kl-job-card job-brutal flex flex-col p-4 ${
+                  isProtected ? 'kl-card--pinned' : job.relevanceTier === 'prime' ? 'kl-card--prime' : ''
                 } ${isExpanded && viewDensity === 'cards' ? 'xl:col-span-2' : ''}`}
               >
-                {/* Compact Header — always visible */}
-                <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 bg-[var(--surface-2)] border-b-[2.5px] border-black text-[11px] font-bold leading-none">
-                  <span className="px-2 py-1 bg-black text-white border border-black text-[10px]">{job.platform}</span>
-                  <span className="px-2 py-1 bg-[var(--surface)] border-[2px] border-black text-[11px] font-black truncate max-w-[140px]">
-                    {categoryLabel(job.categoryKey) || job.category}
-                  </span>
-                  {isProtected && (
-                    <span className="brutal-badge brutal-badge--violet !h-[20px] !px-1.5">
-                      <ShieldCheck className="w-3 h-3" /> دائمی
+                {/* Unboxed typographic metadata + budget row */}
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[var(--border-hairline)]">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-[11.5px] text-[var(--text-secondary)]">
+                    <span className="font-semibold text-[var(--text-primary)]">{job.platform}</span>
+                    <span className="text-[var(--text-muted)]">·</span>
+                    <span className="truncate max-w-[140px]">{catText}</span>
+                    <span className="hidden sm:inline text-[var(--text-muted)]">·</span>
+                    <span className="hidden sm:inline text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {timeMins < 1440 ? formatRelativeMinutes(timeMins) : job.postedTime}
                     </span>
-                  )}
-                  {job.relevanceTier === 'prime' && (
-                    <span className="brutal-badge brutal-badge--accent !h-[20px]">
-                      <Gem className="w-3 h-3" /> طلایی
-                    </span>
-                  )}
-                  <span className="hidden sm:flex items-center gap-1 font-mono text-[10px] bg-[var(--surface)] border border-black px-1.5 py-1">
-                    <Clock className="w-3 h-3" /> {job.postedTime}
-                  </span>
-                  <span className="mr-auto px-2.5 py-1 bg-[#FFDE03] text-black border-[2px] border-black font-mono font-black text-[11px]">
+                    {isProtected && (
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-indigo-600 dark:text-indigo-400 mr-1">
+                        <ShieldCheck className="w-3 h-3" /> دائمی
+                      </span>
+                    )}
+                    {job.relevanceTier === 'prime' && (
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400 mr-1">
+                        <Gem className="w-3 h-3" /> طلایی
+                      </span>
+                    )}
+                  </div>
+
+                  <span className="shrink-0 font-bold text-[12.5px] text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {job.budgetFormatted}
                   </span>
                 </div>
 
-                {/* Title + quick meta */}
-                <div className={isCompact ? 'px-3 py-2 flex-1 flex flex-col' : 'p-3 flex-1 flex flex-col'}>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-[13px] font-black leading-5 line-clamp-2 flex-1">
+                {/* Title + quick expand */}
+                <div className="pt-3 flex-1 flex flex-col">
+                  <div className="flex items-start justify-between gap-2.5">
+                    <h3 className="text-[13.5px] font-bold leading-6 text-[var(--text-primary)] flex-1">
                       <span
                         role="button"
                         tabIndex={0}
@@ -711,22 +714,20 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                             setInspectingJob(job);
                           }
                         }}
-                        className="cursor-pointer hover:text-[#0066FF] transition-colors focus:outline-none"
+                        className="cursor-pointer hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors focus:outline-none line-clamp-2"
                         title="باز کردن پنل بازرسی سریع"
                       >
                         {job.title}
                       </span>
-                      {job.relevanceReason && (
-                        <span className="mr-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 bg-[#00E599] text-black border border-black text-[9px] font-black uppercase align-middle">
-                          ✦ {job.relevanceReason}
-                        </span>
-                      )}
                     </h3>
+
                     <button
                       type="button"
                       onClick={() => setExpandedJobId(isExpanded && !expandedAll ? null : job.id)}
-                      className={`shrink-0 w-7 h-7 border-[2px] border-black flex items-center justify-center transition-colors ${
-                        isExpanded ? 'bg-black text-white' : 'bg-[var(--surface)] hover:bg-[#FFDE03]'
+                      className={`shrink-0 w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${
+                        isExpanded
+                          ? 'bg-indigo-600 text-white border-transparent'
+                          : 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                       title={isExpanded ? 'بستن جزئیات' : 'نمایش جزئیات کامل'}
                       aria-label={isExpanded ? 'بستن جزئیات' : 'نمایش جزئیات کامل'}
@@ -735,152 +736,166 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                     </button>
                   </div>
 
-                  {/* Tags row */}
+                  {/* Relevance hint + tags summary */}
                   {!isCompact && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1">
-                      {job.tags.slice(0, 4).map((t, idx) => (
-                        <span key={idx} className="brutal-tag !h-[18px] !text-[10px] !px-1.5">
-                          {t}
-                        </span>
-                      ))}
-                      {job.tags.length > 4 && (
-                        <span className="text-[10px] font-mono font-bold">+{job.tags.length - 4}</span>
-                      )}
-                      <span className="mr-auto flex items-center gap-1">
-                        <span className="text-[10px] font-mono bg-black text-white px-1.5 py-0.5 border border-black">
-                          {job.proposalsCount.toLocaleString('fa-IR')} پیشنهاد
-                        </span>
-                        <span className="hidden sm:inline text-[10px] font-mono bg-[var(--surface)] border border-black px-1.5 py-0.5">
-                          {timeMins < 1440 ? formatRelativeMinutes(timeMins) : job.postedTime}
-                        </span>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {job.tags.slice(0, 3).map((t, idx) => (
+                          <span key={idx} className="kl-tag">
+                            {t}
+                          </span>
+                        ))}
+                        {job.tags.length > 3 && (
+                          <span className="text-[10.5px] font-medium text-[var(--text-muted)] tabular-nums">
+                            +{job.tags.length - 3}
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
+                        {job.proposalsCount.toLocaleString('fa-IR')} پیشنهاد
                       </span>
                     </div>
                   )}
 
-                  {/* Collapsed preview line */}
+                  {/* Collapsed preview */}
                   {!isExpanded && !isCompact && (
-                    <p className="mt-2 text-[12px] leading-5 text-[var(--ink-muted)] line-clamp-2">
+                    <p className="mt-2 text-[12px] leading-6 text-[var(--text-secondary)] line-clamp-2">
                       {job.description}
                     </p>
                   )}
 
                   {/* Expanded Details */}
                   {isExpanded && (
-                    <div className="mt-3 space-y-3 animate-brutal-in">
-                      <p className="text-[13px] leading-7 text-[var(--ink)] bg-[var(--surface-2)] border-[2px] border-black p-3 whitespace-pre-wrap">
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.16 }}
+                      className="mt-3 space-y-3"
+                    >
+                      <p className="text-[12.5px] leading-7 text-[var(--text-primary)] bg-[var(--surface-subtle)] border border-[var(--border-hairline)] rounded-xl p-3.5 whitespace-pre-wrap">
                         {job.description}
                       </p>
 
-                      {/* Metadata grid */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                        <div className="bg-[var(--surface)] border-[2px] border-black p-2">
-                          <div className="font-black flex items-center gap-1">
+                      {/* 4-cell metadata grid */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11.5px]">
+                        <div className="bg-[var(--surface-subtle)] border border-[var(--border-hairline)] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-1">
                             <UserCheck className="w-3 h-3" /> کارفرما
                           </div>
-                          <div className="font-bold mt-1 truncate">{job.clientName}</div>
-                          <div className="flex items-center gap-1 mt-1">
-                            <Star className="w-3 h-3 fill-current" /> {job.clientRating}{' '}
-                            <span className="opacity-60">({job.clientReviews})</span>
+                          <div className="font-semibold text-[var(--text-primary)] mt-1 truncate">{job.clientName}</div>
+                          <div className="flex items-center gap-1 mt-0.5 text-[11px] text-amber-600 dark:text-amber-400 tabular-nums">
+                            <Star className="w-3 h-3 fill-current" /> {job.clientRating}
+                            <span className="text-[var(--text-muted)]">({job.clientReviews})</span>
                           </div>
                         </div>
-                        <div className="bg-[var(--surface)] border-[2px] border-black p-2">
-                          <div className="font-black flex items-center gap-1">
+
+                        <div className="bg-[var(--surface-subtle)] border border-[var(--border-hairline)] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-1">
                             <Clock className="w-3 h-3" /> مهلت
                           </div>
-                          <div className="font-mono font-bold mt-1">{job.deadline}</div>
-                          <div className="text-[10px] opacity-60 mt-1">ارسال: {job.postedTime}</div>
+                          <div className="font-semibold text-[var(--text-primary)] mt-1">{job.deadline}</div>
+                          <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5">ارسال: {job.postedTime}</div>
                         </div>
-                        <div className="bg-[var(--surface)] border-[2px] border-black p-2">
-                          <div className="font-black flex items-center gap-1">
+
+                        <div className="bg-[var(--surface-subtle)] border border-[var(--border-hairline)] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-1">
                             <DollarSign className="w-3 h-3" /> بودجه
                           </div>
-                          <div className="font-mono font-black mt-1">{job.budgetFormatted}</div>
-                          <div className="text-[10px] opacity-60 mt-1">
+                          <div className="font-bold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                            {job.budgetFormatted}
+                          </div>
+                          <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5 tabular-nums">
                             میانگین: {job.avgBid.toLocaleString('fa-IR')} ت
                           </div>
                         </div>
-                        <div className="bg-[var(--surface)] border-[2px] border-black p-2">
-                          <div className="font-black flex items-center gap-1">
+
+                        <div className="bg-[var(--surface-subtle)] border border-[var(--border-hairline)] rounded-lg p-2.5">
+                          <div className="text-[10.5px] text-[var(--text-muted)] flex items-center gap-1">
                             <Hash className="w-3 h-3" /> شناسه
                           </div>
-                          <div className="font-mono text-[10px] mt-1 truncate flex items-center gap-1">
-                            {job.id.slice(0, 16)}
+                          <div className="font-mono text-[10.5px] text-[var(--text-primary)] mt-1 truncate flex items-center gap-1">
+                            {job.id.slice(0, 14)}
                             <button
                               type="button"
                               onClick={() => handleCopyId(job.id)}
-                              className="p-0.5 border border-black bg-[var(--surface)] hover:bg-black hover:text-white"
+                              className="p-0.5 rounded border border-[var(--border-hairline)] bg-[var(--surface-card)] hover:border-indigo-500/50 transition-colors"
+                              aria-label="کپی شناسه"
                             >
-                              {copiedId === job.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              {copiedId === job.id ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                             </button>
                           </div>
-                          <div className="text-[10px] opacity-60 mt-1 flex items-center gap-1">
-                            <TrendingUp className="w-3 h-3" /> {job.proposalsCount} پیشنهاد
+                          <div className="text-[10.5px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+                            {job.proposalsCount} پیشنهاد
                           </div>
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5">
                         {job.tags.map((t, idx) => (
-                          <span key={idx} className="brutal-tag">
+                          <span key={idx} className="kl-tag">
                             {t}
                           </span>
                         ))}
-                        {job.score !== undefined && (
-                          <span className="px-2 py-1 bg-[#FFDE03] text-black border-[2px] border-black text-[11px] font-black">
-                            امتیاز: {job.score}
+                        {job.relevanceReason && (
+                          <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 px-2 py-0.5">
+                            ✦ {job.relevanceReason}
                           </span>
                         )}
                         {job.source && (
-                          <span className="px-2 py-1 bg-[var(--surface)] border border-black text-[10px] font-mono">
-                            منبع: {job.source}
+                          <span className="text-[10.5px] font-mono text-[var(--text-muted)] mr-auto">
+                            {job.source}
                           </span>
                         )}
                       </div>
-                    </div>
+                    </motion.div>
                   )}
 
-                  {/* Actions — tactile & accessible */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pt-2 border-t-[2px] border-black">
+                  {/* Card Footer Actions */}
+                  <div className="mt-3 pt-2.5 border-t border-[var(--border-hairline)] flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setInspectingJob(job)}
-                      className="brutal-btn brutal-btn--sm !h-[30px] !px-2 !text-[11px] flex items-center gap-1 hover:bg-[#FFDE03]"
-                      title="بازرسی عمیق و میز کار متمرکز"
+                      className="kl-btn kl-btn--ghost !h-7 !px-2 !text-[11px]"
+                      title="بازرسی سریع پروژه"
                     >
-                      <Maximize2 className="w-3.5 h-3.5" /> بازرسی
+                      <Maximize2 className="w-3 h-3" /> بازرسی
                     </button>
                     <button
                       type="button"
                       onClick={() => onSelectJobForAnalysis(job)}
-                      className="brutal-btn brutal-btn--sm !h-[30px] !px-2 !text-[11px] hover:bg-[#0066FF] hover:text-white"
+                      className="kl-btn kl-btn--subtle !h-7 !px-2.5 !text-[11px]"
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> تحلیل
+                      <Sparkles className="w-3 h-3 text-indigo-500" /> تحلیل
                     </button>
                     <button
                       type="button"
                       onClick={() => onSelectJobForProposal(job)}
-                      className="brutal-btn brutal-btn--sm !h-[30px] !px-2 !text-[11px] hover:bg-[#FFDE03]"
+                      className="kl-btn kl-btn--subtle !h-7 !px-2.5 !text-[11px]"
                     >
-                      <FileText className="w-3.5 h-3.5" /> پروپوزال
+                      <FileText className="w-3 h-3" /> پروپوزال
                     </button>
                     {job.url && (
                       <a
                         href={job.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="brutal-btn brutal-btn--sm brutal-btn--ghost !h-[30px] !px-2 !text-[11px] border-[2px]"
+                        className="kl-btn kl-btn--ghost !h-7 !px-2 !text-[11px]"
                       >
-                        <ExternalLink className="w-3.5 h-3.5" /> آگهی
+                        <ExternalLink className="w-3 h-3" /> آگهی
                       </a>
                     )}
+
                     <div className="flex items-center gap-1 mr-auto">
                       <button
                         type="button"
                         onClick={() => onTogglePinJob(job.id)}
-                        className={`w-7 h-7 border-[2px] border-black flex items-center justify-center transition-colors ${
-                          isProtected ? 'bg-[#8B5CF6] text-white' : 'bg-[var(--surface)] hover:bg-black hover:text-white'
+                        className={`w-7 h-7 rounded-lg border flex items-center justify-center transition-colors ${
+                          isProtected
+                            ? 'bg-indigo-600 text-white border-transparent'
+                            : 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                         }`}
                         title={isProtected ? 'برداشتن سنجاق' : 'سنجاق دائمی'}
+                        aria-label={isProtected ? 'برداشتن سنجاق' : 'سنجاق دائمی'}
                       >
                         <Pin className="w-3.5 h-3.5" />
                       </button>
@@ -888,8 +903,9 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteManualJob(job.id)}
-                          className="w-7 h-7 bg-[#FF3B30] text-white border-[2px] border-black flex items-center justify-center hover:bg-black"
+                          className="w-7 h-7 rounded-lg bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center justify-center hover:bg-red-600 hover:text-white transition-colors"
                           title="حذف از گاوصندوق"
+                          aria-label="حذف از گاوصندوق"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -897,198 +913,203 @@ export const JobHunter: React.FC<JobHunterProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectJobForCoding(job)}
-                        className="brutal-btn brutal-btn--primary brutal-btn--sm !h-[30px] !px-2.5 !text-[11px] gap-1"
+                        className="kl-btn kl-btn--primary !h-7 !px-2.5 !text-[11px]"
                       >
-                        <Terminal className="w-3.5 h-3.5" /> استودیو <ArrowLeft className="w-3 h-3" />
+                        <Terminal className="w-3 h-3" /> استودیو <ArrowLeft className="w-3 h-3" />
                       </button>
                     </div>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })
         )}
       </div>
 
-      {/* Add Manual / URL / HTML Modal */}
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="ثبت و استخراج دائمی پروژه"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setShowAddModal(false);
-          }}
-        >
-          <div className="w-full max-w-[720px] bg-white border-[3px] border-black shadow-[8px_8px_0px_0px_#000] overflow-hidden my-6 animate-brutal-in">
-            <div className="h-12 bg-black text-white flex items-center justify-between px-4 border-b-[3px] border-black">
-              <div className="flex items-center gap-2 font-black text-[13px] tracking-wide uppercase">
-                <Globe className="w-5 h-5 text-[#FFDE03]" /> ثبت و استخراج دائمی — گاوصندوق
-              </div>
+      {/* Add Manual / URL / HTML Modal (using modern BrutalModal shell) */}
+      <BrutalModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        title="افزودن پروژه به گاوصندوق دائمی"
+        subtitle="استخراج خودکار از لینک، سورس HTML یا ثبت دستی"
+        icon={<Globe className="w-4 h-4 text-indigo-500" />}
+        maxWidth="max-w-[680px]"
+      >
+        <div className="space-y-4">
+          {/* Segmented Modal Tabs */}
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)]">
+            {(
+              [
+                { k: 'url', label: 'استخراج از URL', icon: Link2 },
+                { k: 'html', label: 'ورود سورس HTML', icon: FileCode },
+                { k: 'manual', label: 'ثبت دستی', icon: Plus },
+              ] as const
+            ).map((tab) => (
               <button
+                key={tab.k}
                 type="button"
-                onClick={() => setShowAddModal(false)}
-                aria-label="بستن"
-                className="w-8 h-8 bg-white text-black border-[2px] border-white flex items-center justify-center hover:bg-[#FFDE03]"
+                onClick={() => setModalTab(tab.k)}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-all ${
+                  modalTab === tab.k
+                    ? 'bg-[var(--surface-card)] text-[var(--text-primary)] shadow-xs border border-[var(--border-hairline)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <X className="w-4 h-4" />
+                <tab.icon className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
               </button>
-            </div>
-            <div className="flex border-b-[2.5px] border-black bg-[#FFFBF0] overflow-x-auto">
-              {(
-                [
-                  { k: 'url', label: '۱. استخراج از URL', icon: Link2 },
-                  { k: 'html', label: '۲. پیست HTML', icon: FileCode },
-                  { k: 'manual', label: '۳. ثبت دستی', icon: Plus },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.k}
-                  type="button"
-                  onClick={() => setModalTab(tab.k)}
-                  className={`flex items-center gap-2 px-4 py-3 font-black text-[12px] uppercase whitespace-nowrap border-r-[2.5px] border-black last:border-0 ${
-                    modalTab === tab.k ? 'bg-[#FFDE03] text-black' : 'bg-white hover:bg-[#FFFBF0]'
+            ))}
+          </div>
+
+          {modalTab === 'url' && (
+            <form onSubmit={handleScrapeUrl} className="space-y-3">
+              <div>
+                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                  نشانی اینترنتی هدف (URL)
+                </label>
+                <input
+                  type="url"
+                  required
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="https://ponisha.ir/project/..."
+                  dir="ltr"
+                  className="kl-input font-mono text-[12.5px]"
+                />
+              </div>
+              <button type="submit" disabled={isUrlScraping} className="w-full kl-btn kl-btn--primary">
+                <RefreshCw className={`w-4 h-4 ${isUrlScraping ? 'animate-spin' : ''}`} />
+                <span>{isUrlScraping ? 'در حال استخراج...' : 'استخراج و ثبت در گاوصندوق'}</span>
+              </button>
+              {urlScrapeResult && (
+                <div
+                  className={`p-3 rounded-xl border text-[12px] font-medium ${
+                    urlScrapeResult.success
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
                   }`}
                 >
-                  <tab.icon className="w-4 h-4" /> {tab.label}
+                  {urlScrapeResult.message}
+                </div>
+              )}
+            </form>
+          )}
+
+          {modalTab === 'html' && (
+            <form onSubmit={handleScrapeHtml} className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="text-[12px] font-semibold text-[var(--text-secondary)]">پلتفرم سورس:</span>
+                <select
+                  value={htmlPlatform}
+                  onChange={(e) => setHtmlPlatform(e.target.value)}
+                  className="kl-select !w-auto !h-9"
+                >
+                  <option value="ponisha">پونیشا</option>
+                  <option value="karlancer">کارلانسر</option>
+                  <option value="parscoders">پارس‌کدرز</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                  سورس HTML صفحه لیست پروژه‌ها
+                </label>
+                <textarea
+                  rows={6}
+                  required
+                  value={htmlInput}
+                  onChange={(e) => setHtmlInput(e.target.value)}
+                  placeholder="HTML را پیست کنید..."
+                  dir="ltr"
+                  className="kl-input font-mono text-[12px] min-h-[150px]"
+                />
+              </div>
+              <button type="submit" disabled={isHtmlScraping} className="w-full kl-btn kl-btn--primary">
+                <RefreshCw className={`w-4 h-4 ${isHtmlScraping ? 'animate-spin' : ''}`} />
+                <span>{isHtmlScraping ? 'در حال پردازش...' : 'استخراج از HTML'}</span>
+              </button>
+              {htmlScrapeResult && (
+                <div
+                  className={`p-3 rounded-xl border text-[12px] font-medium ${
+                    htmlScrapeResult.success
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                  }`}
+                >
+                  {htmlScrapeResult.message}
+                </div>
+              )}
+            </form>
+          )}
+
+          {modalTab === 'manual' && (
+            <form onSubmit={handleCreateManualJob} className="space-y-3">
+              <div>
+                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                  عنوان پروژه *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={manualTitle}
+                  onChange={(e) => setManualTitle(e.target.value)}
+                  placeholder="مثلاً: طراحی بک‌اند ربات تلگرام..."
+                  className="kl-input text-[13px]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                    بودجه (تومان)
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    value={manualBudget}
+                    onChange={(e) => setManualBudget(e.target.value)}
+                    className="kl-input font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                    پلتفرم
+                  </label>
+                  <select
+                    value={manualPlatform}
+                    onChange={(e) => setManualPlatform(e.target.value)}
+                    className="kl-select"
+                  >
+                    <option value="پونیشا">پونیشا</option>
+                    <option value="کارلانسر">کارلانسر</option>
+                    <option value="پارس‌کدرز">پارس‌کدرز</option>
+                    <option value="کارفرمای مستقیم">مستقیم</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5">
+                  شرح پروژه *
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={manualDesc}
+                  onChange={(e) => setManualDesc(e.target.value)}
+                  placeholder="توضیحات کارفرما..."
+                  className="kl-input min-h-[100px] text-[13px]"
+                />
+              </div>
+              <div className="flex gap-2.5 pt-1">
+                <button type="button" onClick={() => setShowAddModal(false)} className="flex-1 kl-btn kl-btn--subtle">
+                  انصراف
                 </button>
-              ))}
-            </div>
-            <div className="p-5">
-              {modalTab === 'url' && (
-                <form onSubmit={handleScrapeUrl} className="space-y-3">
-                  <div className="field-group">
-                    <label className="field-group__label">نشانی اینترنتی هدف (URL)</label>
-                    <input
-                      type="url"
-                      required
-                      value={urlInput}
-                      onChange={(e) => setUrlInput(e.target.value)}
-                      placeholder="https://ponisha.ir/project/..."
-                      dir="ltr"
-                      className="brutal-input !border-0 !shadow-none font-mono text-[13px]"
-                    />
-                  </div>
-                  <button type="submit" disabled={isUrlScraping} className="w-full brutal-btn brutal-btn--primary">
-                    <RefreshCw className={`w-4 h-4 ${isUrlScraping ? 'animate-spin' : ''}`} />{' '}
-                    {isUrlScraping ? 'در حال استخراج...' : 'استخراج و ثبت در گاوصندوق'}
-                  </button>
-                  {urlScrapeResult && (
-                    <div
-                      className={`p-3 border-[2.5px] border-black text-[12px] font-bold ${
-                        urlScrapeResult.success ? 'bg-[#00E599] text-black' : 'bg-[#FF3B30] text-white'
-                      }`}
-                    >
-                      {urlScrapeResult.message}
-                    </div>
-                  )}
-                </form>
-              )}
-              {modalTab === 'html' && (
-                <form onSubmit={handleScrapeHtml} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-black uppercase">پلتفرم سورس:</span>
-                    <select
-                      value={htmlPlatform}
-                      onChange={(e) => setHtmlPlatform(e.target.value)}
-                      className="brutal-select !h-[36px] !w-auto"
-                    >
-                      <option value="ponisha">پونیشا</option>
-                      <option value="karlancer">کارلانسر</option>
-                      <option value="parscoders">پارس‌کدرز</option>
-                    </select>
-                  </div>
-                  <div className="field-group">
-                    <label className="field-group__label">سورس HTML صفحه لیست پروژه‌ها</label>
-                    <textarea
-                      rows={6}
-                      required
-                      value={htmlInput}
-                      onChange={(e) => setHtmlInput(e.target.value)}
-                      placeholder="HTML را پیست کنید..."
-                      dir="ltr"
-                      className="brutal-input !border-0 !shadow-none font-mono text-[12px] min-h-[160px]"
-                    />
-                  </div>
-                  <button type="submit" disabled={isHtmlScraping} className="w-full brutal-btn brutal-btn--primary">
-                    <RefreshCw className={`w-4 h-4 ${isHtmlScraping ? 'animate-spin' : ''}`} />{' '}
-                    {isHtmlScraping ? 'در حال پردازش...' : 'استخراج از HTML'}
-                  </button>
-                  {htmlScrapeResult && (
-                    <div
-                      className={`p-3 border-[2.5px] border-black text-[12px] font-bold ${
-                        htmlScrapeResult.success ? 'bg-[#00E599] text-black' : 'bg-[#FF3B30] text-white'
-                      }`}
-                    >
-                      {htmlScrapeResult.message}
-                    </div>
-                  )}
-                </form>
-              )}
-              {modalTab === 'manual' && (
-                <form onSubmit={handleCreateManualJob} className="space-y-3">
-                  <div className="field-group">
-                    <label className="field-group__label">عنوان پروژه *</label>
-                    <input
-                      type="text"
-                      required
-                      value={manualTitle}
-                      onChange={(e) => setManualTitle(e.target.value)}
-                      placeholder="مثلاً: طراحی بک‌اند ربات تلگرام..."
-                      className="brutal-input !border-0 !shadow-none text-[13px]"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="field-group">
-                      <label className="field-group__label">بودجه (تومان)</label>
-                      <input
-                        type="number"
-                        required
-                        value={manualBudget}
-                        onChange={(e) => setManualBudget(e.target.value)}
-                        className="brutal-input !border-0 !shadow-none font-mono"
-                      />
-                    </div>
-                    <div className="field-group">
-                      <label className="field-group__label">پلتفرم</label>
-                      <select
-                        value={manualPlatform}
-                        onChange={(e) => setManualPlatform(e.target.value)}
-                        className="brutal-select !border-0 !shadow-none"
-                      >
-                        <option value="پونیشا">پونیشا</option>
-                        <option value="کارلانسر">کارلانسر</option>
-                        <option value="پارس‌کدرز">پارس‌کدرز</option>
-                        <option value="کارفرمای مستقیم">مستقیم</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="field-group">
-                    <label className="field-group__label">شرح پروژه *</label>
-                    <textarea
-                      rows={4}
-                      required
-                      value={manualDesc}
-                      onChange={(e) => setManualDesc(e.target.value)}
-                      placeholder="توضیحات کارفرما..."
-                      className="brutal-input !border-0 !shadow-none min-h-[100px] text-[13px]"
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => setShowAddModal(false)} className="flex-1 brutal-btn">
-                      انصراف
-                    </button>
-                    <button type="submit" className="flex-1 brutal-btn brutal-btn--primary">
-                      ثبت در گاوصندوق
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
+                <button type="submit" className="flex-1 kl-btn kl-btn--primary">
+                  ثبت در گاوصندوق
+                </button>
+              </div>
+            </form>
+          )}
         </div>
-      )}
+      </BrutalModal>
 
       {/* Contextual Project Inspector Drawer */}
       <ProjectInspectorDrawer

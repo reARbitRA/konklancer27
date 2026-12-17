@@ -19,10 +19,10 @@ export const AuthGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FFFBF0]" data-testid="auth-boot">
-        <div className="flex items-center gap-2 border-[3px] border-[#0a0a0a] bg-white px-4 py-3 shadow-[6px_6px_0px_0px_#000]">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span className="text-[12px] font-black">در حال بررسی نشست…</span>
+      <div className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas)]" data-testid="auth-boot">
+        <div className="flex items-center gap-3 kl-panel px-5 py-3.5 rounded-xl shadow-lg">
+          <Loader2 className="h-4 w-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+          <span className="text-[12px] font-semibold text-[var(--text-primary)]">در حال بررسی نشست…</span>
         </div>
       </div>
     );

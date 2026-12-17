@@ -1,7 +1,19 @@
 import React, { useState } from 'react';
 import {
-  Sparkles, CheckCircle2, AlertTriangle, Clock, Layers, Coins, X,
-  ArrowLeft, Flame, FileText, Code2, RefreshCw, ShieldCheck, TrendingUp,
+  Sparkles,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  Layers,
+  Coins,
+  X,
+  ArrowLeft,
+  Flame,
+  FileText,
+  Code2,
+  RefreshCw,
+  ShieldCheck,
+  TrendingUp,
 } from 'lucide-react';
 import { FreelanceJob, AIAnalysis } from '../types';
 import { analyzeJobDirect } from '../services/browserLLM';
@@ -15,14 +27,18 @@ interface AIEvaluatorModalProps {
   onUpdateAnalysis: (jobId: string, analysis: AIAnalysis) => void;
 }
 
-const RISK_LABEL: Record<string, { label: string; bg: string }> = {
-  low: { label: 'ریسک پایین', bg: 'bg-[#00E599]' },
-  medium: { label: 'ریسک متوسط', bg: 'bg-[#FFDE03]' },
-  high: { label: 'ریسک بالا', bg: 'bg-[#FF3B30] text-white' },
+const RISK_LABEL: Record<string, { label: string; cls: string }> = {
+  low: { label: 'ریسک پایین', cls: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300' },
+  medium: { label: 'ریسک متوسط', cls: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300' },
+  high: { label: 'ریسک بالا', cls: 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300' },
 };
 
 export const AIEvaluatorModal: React.FC<AIEvaluatorModalProps> = ({
-  job, onClose, onProceedToProposal, onProceedToCoding, onUpdateAnalysis,
+  job,
+  onClose,
+  onProceedToProposal,
+  onProceedToCoding,
+  onUpdateAnalysis,
 }) => {
   const [loading, setLoading] = useState(false);
   const [analysis, setAnalysis] = useState<AIAnalysis | null>(job?.aiAnalysis || null);
@@ -53,32 +69,37 @@ export const AIEvaluatorModal: React.FC<AIEvaluatorModalProps> = ({
 
   return (
     <BrutalModal
-      title="ارزیابی هوشمند پروژه با Konkred AI"
+      isOpen={Boolean(job)}
+      title="ارزیابی هوشمند پروژه با هوش مصنوعی"
       subtitle={`${job.platform} · ${job.id.slice(0, 18)}`}
       icon={Sparkles}
       onClose={onClose}
       size="lg"
-      meta={
-        <span className="hidden sm:inline-flex px-2 py-1 bg-[#FFDE03] text-[#0a0a0a] border-[2px] border-[#0a0a0a] text-[10px] font-black">
-          AI ENGINE
-        </span>
-      }
+      meta={<span className="hidden sm:inline-flex kl-badge kl-badge--accent">AI ENGINE</span>}
       footer={
         <>
-          <button onClick={onClose} className="brutal-btn brutal-btn--sm">
+          <button type="button" onClick={onClose} className="kl-btn kl-btn--subtle kl-btn--sm">
             <X className="w-3.5 h-3.5" /> بستن
           </button>
           {analysis && (
             <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => { onClose(); onProceedToProposal(job); }}
-                className="brutal-btn brutal-btn--sm"
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onProceedToProposal(job);
+                }}
+                className="kl-btn kl-btn--subtle kl-btn--sm"
               >
                 <FileText className="w-3.5 h-3.5" /> نگارش پروپوزال با این تحلیل
               </button>
               <button
-                onClick={() => { onClose(); onProceedToCoding(job); }}
-                className="brutal-btn brutal-btn--sm brutal-btn--primary gap-1"
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onProceedToCoding(job);
+                }}
+                className="kl-btn kl-btn--primary kl-btn--sm"
               >
                 <Code2 className="w-3.5 h-3.5" /> تولید خودکار سورس <ArrowLeft className="w-3 h-3" />
               </button>
@@ -87,53 +108,54 @@ export const AIEvaluatorModal: React.FC<AIEvaluatorModalProps> = ({
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         {/* Job summary */}
-        <div className="p-3 bg-[#FFFBF0] border-[2.5px] border-[#0a0a0a]">
+        <div className="p-3.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-hairline)]">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <span className="text-[13px] font-black leading-6">{job.title}</span>
-            <span className="shrink-0 px-2.5 py-1 bg-[#FFDE03] border-[2px] border-[#0a0a0a] font-mono font-black text-[11px]">
+            <span className="text-[13.5px] font-bold leading-6 text-[var(--text-primary)]">{job.title}</span>
+            <span className="shrink-0 font-mono font-bold text-[12px] text-emerald-700 dark:text-emerald-400 tabular-nums">
               {job.budgetFormatted}
             </span>
           </div>
-          <p className="mt-2 text-[12px] leading-6 text-[#333] line-clamp-3">{job.description}</p>
+          <p className="mt-2 text-[12px] leading-6 text-[var(--text-secondary)] line-clamp-3">{job.description}</p>
         </div>
 
         {/* Idle */}
         {!analysis && !loading && (
-          <div className="border-[2.5px] border-[#0a0a0a] p-6 text-center space-y-3 bg-white">
-            <div className="w-14 h-14 mx-auto bg-[#FFDE03] border-[2.5px] border-[#0a0a0a] flex items-center justify-center">
-              <Sparkles className="w-7 h-7" />
+          <div className="rounded-xl border border-[var(--border-hairline)] p-8 text-center space-y-3 bg-[var(--surface-card)]">
+            <div className="w-12 h-12 mx-auto rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+              <Sparkles className="w-6 h-6" />
             </div>
-            <h3 className="text-[13px] font-black">شروع تحلیل پتانسیل اتوماسیون پروژه</h3>
-            <p className="text-[11px] leading-6 text-[#4a4a4a] max-w-md mx-auto">
-              هوش مصنوعی متن پروژه را بررسی می‌کند تا درصد امکان انجام ۱۰۰٪ خودکار توسط ایجنت،
-              قیمت رقابتی برنده و ترفند روانشناسی را مشخص کند.
+            <h3 className="text-[14px] font-bold text-[var(--text-primary)]">شروع تحلیل پتانسیل اتوماسیون پروژه</h3>
+            <p className="text-[12px] leading-6 text-[var(--text-muted)] max-w-md mx-auto">
+              هوش مصنوعی متن پروژه را بررسی می‌کند تا درصد امکان انجام خودکار، قیمت رقابتی برنده و استراتژی ورود را مشخص کند.
             </p>
-            <button onClick={runAnalysis} className="brutal-btn brutal-btn--primary">
-              <Sparkles className="w-4 h-4" /> اجرای تحلیل فوری (Konkred AI)
+            <button type="button" onClick={runAnalysis} className="kl-btn kl-btn--primary">
+              <Sparkles className="w-4 h-4" /> اجرای تحلیل فوری
             </button>
           </div>
         )}
 
         {/* Loading */}
         {loading && (
-          <div className="border-[2.5px] border-[#0a0a0a] p-10 text-center space-y-3 bg-[#FFFBF0]">
-            <RefreshCw className="w-8 h-8 mx-auto animate-spin" />
-            <p className="text-[12px] font-bold">در حال ارزیابی کدنویسی، ضریب سود و بررسی محدودیت‌های فنی کارفرما…</p>
-            <div className="h-3 w-full max-w-sm mx-auto bg-white border-[2px] border-[#0a0a0a] overflow-hidden">
-              <div className="h-full bg-[#0066FF] animate-pulse" style={{ width: '65%' }} />
+          <div className="rounded-xl border border-[var(--border-hairline)] p-10 text-center space-y-3 bg-[var(--surface-subtle)]/50">
+            <RefreshCw className="w-7 h-7 mx-auto animate-spin text-indigo-500" />
+            <p className="text-[12.5px] font-semibold text-[var(--text-primary)]">
+              در حال ارزیابی کدنویسی، ضریب سود و بررسی محدودیت‌های فنی کارفرما…
+            </p>
+            <div className="h-2 w-full max-w-sm mx-auto rounded-full bg-[var(--surface-card)] border border-[var(--border-hairline)] overflow-hidden">
+              <div className="h-full rounded-full bg-indigo-600 animate-pulse" style={{ width: '65%' }} />
             </div>
           </div>
         )}
 
         {/* Error */}
         {error && (
-          <div className="p-3 bg-[#FF3B30] text-white border-[2.5px] border-[#0a0a0a] flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-4 h-4" /> {error}
+          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-medium flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
             </span>
-            <button onClick={runAnalysis} className="px-2.5 py-1 bg-white text-[#0a0a0a] border-[2px] border-[#0a0a0a] text-[11px] font-black hover:bg-[#FFDE03]">
+            <button type="button" onClick={runAnalysis} className="kl-btn kl-btn--subtle kl-btn--sm">
               تلاش مجدد
             </button>
           </div>
@@ -141,73 +163,79 @@ export const AIEvaluatorModal: React.FC<AIEvaluatorModalProps> = ({
 
         {/* Results */}
         {analysis && !loading && (
-          <div className="space-y-3 animate-brutal-in">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {/* Automatability */}
-              <div className="p-3 bg-white border-[2.5px] border-[#0a0a0a]">
-                <div className="flex items-center justify-between text-[11px] font-bold">
+          <div className="space-y-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-[var(--surface-subtle)]/60 border border-[var(--border-hairline)]">
+                <div className="flex items-center justify-between text-[11.5px] font-semibold text-[var(--text-muted)]">
                   <span>امتیاز اتوماسیون</span>
-                  <Flame className="w-3.5 h-3.5" />
+                  <Flame className="w-4 h-4 text-emerald-500" />
                 </div>
-                <div className="mt-1 font-mono text-2xl font-black">{analysis.automatabilityScore}٪</div>
-                <div className="mt-2 h-2.5 w-full bg-[#FFFBF0] border-[2px] border-[#0a0a0a] overflow-hidden">
-                  <div className="h-full bg-[#00E599]" style={{ width: `${analysis.automatabilityScore}%` }} />
+                <div className="mt-1.5 font-mono text-2xl font-bold text-[var(--text-primary)] tabular-nums">
+                  {analysis.automatabilityScore}٪
                 </div>
-                <div className="mt-1.5 text-[10px] font-black uppercase tracking-wide text-[#00875A]">آماده اجرای خودکار</div>
+                <div className="mt-2 h-2 w-full rounded-full bg-[var(--surface-card)] border border-[var(--border-hairline)] overflow-hidden">
+                  <div className="h-full rounded-full bg-emerald-500" style={{ width: `${analysis.automatabilityScore}%` }} />
+                </div>
+                <div className="mt-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">آماده اجرای خودکار</div>
               </div>
 
-              {/* Price */}
-              <div className="p-3 bg-[#FFFBF0] border-[2.5px] border-[#0a0a0a]">
-                <div className="flex items-center justify-between text-[11px] font-bold">
+              <div className="p-3.5 rounded-xl bg-[var(--surface-subtle)]/60 border border-[var(--border-hairline)]">
+                <div className="flex items-center justify-between text-[11.5px] font-semibold text-[var(--text-muted)]">
                   <span>قیمت پیشنهادی برنده</span>
-                  <Coins className="w-3.5 h-3.5" />
+                  <Coins className="w-4 h-4 text-amber-500" />
                 </div>
-                <div className="mt-1 font-mono text-lg font-black">{analysis.recommendedBidFormatted}</div>
-                <p className="mt-1.5 text-[10px] font-bold text-[#4a4a4a]">~۱۸٪ پایین‌تر از بودجه برای تایید فوری</p>
+                <div className="mt-1.5 font-mono text-lg font-bold text-[var(--text-primary)] tabular-nums">
+                  {analysis.recommendedBidFormatted}
+                </div>
+                <p className="mt-1.5 text-[11px] text-[var(--text-muted)]">~۱۸٪ پایین‌تر از سقف بودجه برای تایید فوری</p>
               </div>
 
-              {/* Duration */}
-              <div className="p-3 bg-[#0066FF] text-white border-[2.5px] border-[#0a0a0a]">
-                <div className="flex items-center justify-between text-[11px] font-bold">
+              <div className="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25">
+                <div className="flex items-center justify-between text-[11.5px] font-semibold text-indigo-700 dark:text-indigo-300">
                   <span>زمان تحویل پیشنهادی</span>
-                  <Clock className="w-3.5 h-3.5" />
+                  <Clock className="w-4 h-4" />
                 </div>
-                <div className="mt-1 font-mono text-lg font-black">{analysis.suggestedDuration}</div>
-                <p className="mt-1.5 text-[10px] font-bold opacity-90">احتمال برنده شدن: {analysis.winProbability}</p>
+                <div className="mt-1.5 font-mono text-lg font-bold text-indigo-700 dark:text-indigo-200">
+                  {analysis.suggestedDuration}
+                </div>
+                <p className="mt-1.5 text-[11px] text-indigo-600/80 dark:text-indigo-300/80">
+                  احتمال برنده شدن: {analysis.winProbability}
+                </p>
               </div>
             </div>
 
-            {/* Reason */}
-            <div className="p-3 border-[2.5px] border-[#0a0a0a] bg-white">
-              <h4 className="text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" /> تحلیل استراتژیک ایجنت
+            <div className="p-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)]">
+              <h4 className="text-[12px] font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-indigo-500" /> تحلیل استراتژیک ایجنت
               </h4>
-              <p className="mt-1.5 text-[12px] leading-6 text-[#333]">{analysis.feasibilityReason}</p>
+              <p className="mt-1.5 text-[12.5px] leading-6 text-[var(--text-secondary)]">{analysis.feasibilityReason}</p>
             </div>
 
-            {/* Kicker */}
-            <div className="p-3 bg-[#FFDE03] border-[2.5px] border-[#0a0a0a]">
-              <span className="text-[11px] font-black uppercase tracking-wide block">نکته کلیدی خط اول پروپوزال</span>
-              <p className="mt-1 text-[12px] font-bold italic leading-6">«{analysis.suggestedKicker}»</p>
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25">
+              <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300 block">نکته کلیدی خط اول پروپوزال</span>
+              <p className="mt-1 text-[12.5px] font-medium italic leading-6 text-[var(--text-primary)]">
+                «{analysis.suggestedKicker}»
+              </p>
             </div>
 
-            {/* Risk + stack */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               {risk && (
-                <span className={`px-2.5 py-1 border-[2px] border-[#0a0a0a] text-[11px] font-black ${risk.bg}`}>
-                  <ShieldCheck className="w-3.5 h-3.5 inline mr-1" />
+                <span className={`px-2.5 py-1 rounded-lg border text-[11.5px] font-semibold inline-flex items-center gap-1 ${risk.cls}`}>
+                  <ShieldCheck className="w-3.5 h-3.5" />
                   {risk.label}
                 </span>
               )}
-              <span className="px-2.5 py-1 bg-white border-[2px] border-[#0a0a0a] text-[11px] font-black flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5" /> برد: {analysis.winProbability}
+              <span className="kl-badge font-semibold">
+                <TrendingUp className="w-3.5 h-3.5 text-indigo-500" /> برد: {analysis.winProbability}
               </span>
-              <span className="flex items-center gap-1.5 text-[11px] font-bold">
+              <span className="flex items-center gap-1 text-[11.5px] font-semibold text-[var(--text-muted)] mr-2">
                 <Layers className="w-3.5 h-3.5" /> پشته فنی:
               </span>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {analysis.technicalStack.map((tech, i) => (
-                  <span key={i} className="brutal-tag">{tech}</span>
+                  <span key={i} className="kl-tag">
+                    {tech}
+                  </span>
                 ))}
               </div>
             </div>

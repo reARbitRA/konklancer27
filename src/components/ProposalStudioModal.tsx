@@ -1,6 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import {
-  FileText, Copy, Check, Sparkles, X, Coins, Clock, Send, Code2, ThumbsUp, RefreshCw, AlertTriangle, ArrowLeft,
+  FileText,
+  Copy,
+  Check,
+  Sparkles,
+  X,
+  Coins,
+  Clock,
+  Send,
+  Code2,
+  ThumbsUp,
+  RefreshCw,
+  AlertTriangle,
+  ArrowLeft,
 } from 'lucide-react';
 import { FreelanceJob } from '../types';
 import { generateProposalDirect } from '../services/browserLLM';
@@ -21,7 +33,10 @@ const TONES = [
 ] as const;
 
 export const ProposalStudioModal: React.FC<ProposalStudioModalProps> = ({
-  job, onClose, onProceedToCoding, onSaveProposalToJob,
+  job,
+  onClose,
+  onProceedToCoding,
+  onSaveProposalToJob,
 }) => {
   const [tone, setTone] = useState<'friendly_expert' | 'direct_urgent' | 'technical_detailed'>('friendly_expert');
   const [customPrice, setCustomPrice] = useState<number>(0);
@@ -32,9 +47,6 @@ export const ProposalStudioModal: React.FC<ProposalStudioModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [hasGenerated, setHasGenerated] = useState(false);
 
-  // Initialize local state when the modal opens — but DO NOT auto-fire the
-  // LLM call. The user must explicitly click a tone or the "regenerate"
-  // button so we don't burn quota / show unexpected progress on open.
   useEffect(() => {
     if (!job) return;
     const initialPrice = job.proposedPrice || (job.budget ? Math.round(job.budget * 0.82) : 2500000);
@@ -81,53 +93,59 @@ export const ProposalStudioModal: React.FC<ProposalStudioModalProps> = ({
 
   return (
     <BrutalModal
+      isOpen={Boolean(job)}
       title="استودیو نگارش پیشنهاد متقاعدکننده"
-      subtitle={`${job.platform} · ${job.title.slice(0, 40)}`}
+      subtitle={`${job.platform} · ${job.title.slice(0, 44)}`}
       icon={FileText}
       onClose={onClose}
       size="lg"
-      variant="accent"
-      meta={
-        <span className="hidden sm:inline-flex px-2 py-1 bg-[#0a0a0a] text-[#FFDE03] border-[2px] border-[#0a0a0a] text-[10px] font-black">
-          ANTI-CLICHÉ
-        </span>
-      }
+      meta={<span className="hidden sm:inline-flex kl-badge kl-badge--accent">ANTI-CLICHÉ</span>}
       footer={
         <>
-          <button onClick={onClose} className="brutal-btn brutal-btn--sm">
+          <button type="button" onClick={onClose} className="kl-btn kl-btn--subtle kl-btn--sm">
             <X className="w-3.5 h-3.5" /> انصراف
           </button>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={handleCopy} className="brutal-btn brutal-btn--sm">
+            <button type="button" onClick={handleCopy} className="kl-btn kl-btn--subtle kl-btn--sm">
               <Copy className="w-3.5 h-3.5" /> کپی متن
             </button>
-            <button onClick={handleSaveAndAdvance} className="brutal-btn brutal-btn--sm brutal-btn--mint gap-1">
+            <button type="button" onClick={handleSaveAndAdvance} className="kl-btn kl-btn--mint kl-btn--sm">
               <Code2 className="w-3.5 h-3.5" /> ثبت پیشنهاد و شروع کدنویسی <ArrowLeft className="w-3 h-3" />
             </button>
           </div>
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         {/* Tone selector */}
         <div>
-          <label className="block text-[11px] font-black uppercase tracking-wide mb-1.5">انتخاب سبک و لحن روانشناسی</label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-2">
+            انتخاب سبک و لحن روانشناسی
+          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
             {TONES.map((item) => {
               const active = tone === item.key;
               return (
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => { const t = item.key as any; setTone(t); generateProposal(t, customPrice); }}
-                  className={`p-2.5 border-[2.5px] border-[#0a0a0a] text-right transition-all ${
-                    active ? 'bg-[#0a0a0a] text-white shadow-[3px_3px_0px_0px_#000]' : 'bg-white hover:bg-[#FFFBF0]'
+                  onClick={() => {
+                    const t = item.key as any;
+                    setTone(t);
+                    generateProposal(t, customPrice);
+                  }}
+                  className={`p-3 rounded-xl border text-right transition-all ${
+                    active
+                      ? 'bg-indigo-600 text-white border-transparent shadow-xs'
+                      : 'bg-[var(--surface-subtle)]/50 text-[var(--text-primary)] border-[var(--border-hairline)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  <span className="flex items-center gap-1.5 text-[12px] font-black">
+                  <span className="flex items-center gap-1.5 text-[12.5px] font-bold">
                     <item.icon className="w-3.5 h-3.5" /> {item.label}
                   </span>
-                  <span className={`block text-[10px] mt-0.5 font-medium ${active ? 'opacity-80' : 'text-[#4a4a4a]'}`}>{item.desc}</span>
+                  <span className={`block text-[11px] mt-0.5 ${active ? 'text-indigo-100' : 'text-[var(--text-muted)]'}`}>
+                    {item.desc}
+                  </span>
                 </button>
               );
             })}
@@ -135,42 +153,50 @@ export const ProposalStudioModal: React.FC<ProposalStudioModalProps> = ({
         </div>
 
         {/* Price + delivery */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-[#FFFBF0] border-[2.5px] border-[#0a0a0a]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[var(--surface-subtle)]/60 border border-[var(--border-hairline)]">
           <div>
-            <label className="block text-[11px] font-black mb-1 flex items-center gap-1"><Coins className="w-3.5 h-3.5" /> مبلغ پیشنهادی (تومان)</label>
+            <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5 flex items-center gap-1">
+              <Coins className="w-3.5 h-3.5 text-amber-500" /> مبلغ پیشنهادی (تومان)
+            </label>
             <input
               type="number"
               value={customPrice}
               onChange={(e) => setCustomPrice(parseInt(e.target.value) || 0)}
-              className="w-full bg-white border-[2px] border-[#0a0a0a] px-2.5 py-1.5 text-[12px] font-mono font-black focus:outline-none focus:border-[#0066FF] tabular-nums"
+              className="kl-input font-mono font-bold tabular-nums"
             />
-            <span className="text-[10px] font-bold text-[#4a4a4a] mt-1 block">بودجه کارفرما: {job.budgetFormatted}</span>
+            <span className="text-[11px] text-[var(--text-muted)] mt-1 block">بودجه کارفرما: {job.budgetFormatted}</span>
           </div>
           <div>
-            <label className="block text-[11px] font-black mb-1 flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> زمان تحویل</label>
+            <label className="block text-[11.5px] font-semibold text-[var(--text-secondary)] mb-1.5 flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-sky-500" /> زمان تحویل
+            </label>
             <input
               type="text"
               value={deliveryTime}
               onChange={(e) => setDeliveryTime(e.target.value)}
               placeholder="مثال: ۴ ساعت یا ۱ روز"
-              className="w-full bg-white border-[2px] border-[#0a0a0a] px-2.5 py-1.5 text-[12px] font-bold focus:outline-none focus:border-[#0066FF]"
+              className="kl-input font-medium"
             />
-            <span className="text-[10px] font-bold text-[#00875A] mt-1 block">تحویل سریع = ۸۰٪ افزایش شانس برد</span>
+            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 block">
+              تحویل سریع = ۸۰٪ افزایش شانس برد
+            </span>
           </div>
         </div>
 
         {/* Proposal text */}
         <div>
           <div className="flex items-center justify-between gap-2 mb-1.5">
-            <label className="text-[11px] font-black uppercase tracking-wide flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" /> متن نهایی پیشنهاد
+            <label className="text-[11.5px] font-semibold text-[var(--text-secondary)] flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-500" /> متن نهایی پیشنهاد
             </label>
             <button
+              type="button"
               onClick={() => generateProposal(tone, customPrice)}
               disabled={loading}
-              className="brutal-btn brutal-btn--sm !h-[26px] !text-[10px]"
+              className="kl-btn kl-btn--subtle !h-7 !px-2.5 !text-[11px]"
             >
-              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} /> {loading ? 'در حال بازنویسی…' : 'بازنویسی مجدد'}
+              <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
+              <span>{loading ? 'در حال بازنویسی…' : 'بازنویسی مجدد'}</span>
             </button>
           </div>
 
@@ -180,30 +206,42 @@ export const ProposalStudioModal: React.FC<ProposalStudioModalProps> = ({
               value={proposalText}
               onChange={(e) => setProposalText(e.target.value)}
               placeholder={loading ? 'متن پروپوزال توسط هوش مصنوعی در حال نگارش است…' : 'متن پروپوزال اینجا نمایش داده می‌شود…'}
-              className="w-full bg-white border-[2.5px] border-[#0a0a0a] p-3 pb-11 text-[12px] leading-7 text-[#1a1a1a] focus:outline-none focus:border-[#0066FF] font-sans"
+              className="kl-input p-3.5 pb-12 text-[12.5px] leading-7 min-h-[170px]"
             />
             <button
+              type="button"
               onClick={handleCopy}
-              className={`absolute left-2 bottom-2 flex items-center gap-1 px-2.5 py-1 border-[2px] border-[#0a0a0a] text-[11px] font-black transition-colors ${
-                copied ? 'bg-[#00E599]' : 'bg-white hover:bg-[#FFDE03]'
+              className={`absolute left-2.5 bottom-2.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors ${
+                copied
+                  ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-[var(--surface-card)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {copied ? <><Check className="w-3 h-3" /> کپی شد!</> : <><Copy className="w-3 h-3" /> کپی برای چت کارفرما</>}
+              {copied ? (
+                <>
+                  <Check className="w-3 h-3" /> کپی شد!
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" /> کپی برای چت کارفرما
+                </>
+              )}
             </button>
           </div>
 
           {error && (
-            <div className="mt-2 p-2 bg-[#FF3B30] text-white border-[2px] border-[#0a0a0a] text-[11px] font-bold flex items-center gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5" /> {error}
+            <div className="mt-2.5 p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-[11.5px] font-medium flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" /> {error}
             </div>
           )}
 
-          <p className="mt-2 text-[11px] font-bold text-[#4a4a4a] flex items-start gap-1">
-            <Send className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+          <p className="mt-2 text-[11.5px] text-[var(--text-muted)] flex items-start gap-1.5">
+            <Send className="w-3.5 h-3.5 shrink-0 mt-0.5 text-indigo-500" />
             این متن را مستقیماً داخل کادر پیشنهاد در سایت {job.platform} پیست و ارسال کنید.
           </p>
+
           {!hasGenerated && !loading && (
-            <p className="mt-1 text-[10px] font-bold text-[#8a6d00] bg-[#FFDE03]/40 border-[2px] border-[#0a0a0a] px-2 py-1 inline-block">
+            <p className="mt-2 text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5 inline-block">
               هنوز پیشنهادی تولید نشده — یک لحن را انتخاب کنید یا «بازنویسی مجدد» را بزنید.
             </p>
           )}

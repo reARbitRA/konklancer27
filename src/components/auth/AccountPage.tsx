@@ -5,9 +5,8 @@ import { useAuth } from './AuthProvider';
 import { LoginScreen } from './LoginScreen';
 import { PROVIDER_LABEL, SUPABASE_URL } from '../../services/auth';
 
-const ROW = 'flex items-start justify-between gap-3 border-b-[2px] border-dashed border-[#0a0a0a]/30 py-2';
+const ROW = 'flex items-start justify-between gap-3 border-b border-[var(--border-hairline)] py-2.5';
 
-/** صفحه‌ی `/account`: جزئیات نشست، وضعیت providerها و راهنمای فعال‌سازی. */
 export const AccountPage: React.FC = () => {
   const { profile, availability, providersRefreshedAt, refreshProviders, signOut, busyProvider, session } = useAuth();
   const [copied, setCopied] = React.useState(false);
@@ -25,94 +24,92 @@ export const AccountPage: React.FC = () => {
 
   return (
     <div className="mx-auto w-full max-w-[980px] px-3 py-4" data-testid="account-page">
-      <div className="mb-3 flex items-center justify-between">
-        <Link
-          to="/hunt"
-          className="flex items-center gap-1.5 border-[2.5px] border-[#0a0a0a] bg-white px-2.5 py-1.5 text-[11.5px] font-black shadow-[2px_2px_0px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none"
-        >
+      <div className="mb-4 flex items-center justify-between">
+        <Link to="/hunt" className="kl-btn kl-btn--subtle kl-btn--sm gap-1.5">
           <ArrowLeft className="h-3.5 w-3.5" /> بازگشت به اپ
         </Link>
-        <button
-          onClick={() => void refreshProviders()}
-          className="border-[2.5px] border-[#0a0a0a] bg-[#FFDE03] px-2.5 py-1.5 text-[11.5px] font-black shadow-[2px_2px_0px_0px_#000] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none"
-        >
+        <button onClick={() => void refreshProviders()} className="kl-btn kl-btn--primary kl-btn--sm">
           بررسی دوباره‌ی وضعیت
         </button>
       </div>
 
       {profile ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          <section className="border-[3px] border-[#0a0a0a] bg-white shadow-[6px_6px_0px_0px_#000]">
-            <header className="border-b-[3px] border-[#0a0a0a] bg-[#0a0a0a] px-3 py-1.5">
-              <h2 className="font-mono text-[11px] font-black uppercase tracking-widest text-[#FFDE03]">SESSION</h2>
+        <div className="grid gap-4 md:grid-cols-2">
+          <section className="kl-panel overflow-hidden">
+            <header className="border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 px-4 py-2.5">
+              <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">SESSION</h2>
             </header>
-            <div className="space-y-1 p-3">
+            <div className="space-y-1 p-4">
               <div className={ROW}>
-                <span className="text-[11px] font-bold text-[#666]">نام</span>
-                <span className="text-[12.5px] font-black">{profile.fullName || '—'}</span>
+                <span className="text-[11.5px] font-medium text-[var(--text-muted)]">نام</span>
+                <span className="text-[13px] font-bold text-[var(--text-primary)]">{profile.fullName || '—'}</span>
               </div>
               <div className={ROW}>
-                <span className="text-[11px] font-bold text-[#666]">ایمیل</span>
-                <span className="font-mono text-[11.5px] font-bold" dir="ltr">{profile.email || '—'}</span>
+                <span className="text-[11.5px] font-medium text-[var(--text-muted)]">ایمیل</span>
+                <span className="font-mono text-[12px] text-[var(--text-secondary)]" dir="ltr">{profile.email || '—'}</span>
               </div>
               <div className={ROW}>
-                <span className="text-[11px] font-bold text-[#666]">روش ورود</span>
-                <span className="flex items-center gap-1 border-[2px] border-[#0a0a0a] bg-[#00E599] px-1.5 text-[10.5px] font-black">
+                <span className="text-[11.5px] font-medium text-[var(--text-muted)]">روش ورود</span>
+                <span className="flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                   <ShieldCheck className="h-3 w-3" /> {PROVIDER_LABEL[profile.provider] || profile.provider}
                 </span>
               </div>
               {profile.telegramUsername && (
                 <div className={ROW}>
-                  <span className="text-[11px] font-bold text-[#666]">تلگرام</span>
-                  <span className="font-mono text-[11.5px] font-bold" dir="ltr">@{profile.telegramUsername}</span>
+                  <span className="text-[11.5px] font-medium text-[var(--text-muted)]">تلگرام</span>
+                  <span className="font-mono text-[12px] text-indigo-500" dir="ltr">@{profile.telegramUsername}</span>
                 </div>
               )}
               <div className={ROW}>
-                <span className="text-[11px] font-bold text-[#666]">شناسه</span>
-                <button onClick={() => void copyUserId()} className="flex items-center gap-1 font-mono text-[10.5px]" dir="ltr">
-                  {profile.id.slice(0, 8)}…{copied ? <Check className="h-3 w-3 text-[#00A36C]" /> : <Copy className="h-3 w-3" />}
+                <span className="text-[11.5px] font-medium text-[var(--text-muted)]">شناسه</span>
+                <button onClick={() => void copyUserId()} className="flex items-center gap-1 font-mono text-[11px] text-[var(--text-secondary)]" dir="ltr">
+                  {profile.id.slice(0, 8)}…{copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3" />}
                 </button>
               </div>
               <div className={ROW}>
-                <span className="text-[11px] font-bold text-[#666]">انقضای توکن</span>
-                <span className="font-mono text-[11px] font-bold" dir="ltr">
+                <span className="text-[11.5px] font-medium text-[var(--text-muted)]">انقضای توکن</span>
+                <span className="font-mono text-[11px] text-[var(--text-secondary)]" dir="ltr">
                   {session?.expires_at ? new Date(session.expires_at * 1000).toLocaleString('fa-IR') : '—'}
                 </span>
               </div>
               <button
                 onClick={() => void signOut()}
                 disabled={busyProvider === 'signout'}
-                className="mt-2 w-full border-[2.5px] border-[#0a0a0a] bg-[#FF3B30] py-2 text-[12px] font-black text-white disabled:opacity-50"
+                className="mt-3 w-full kl-btn kl-btn--danger justify-center disabled:opacity-50"
               >
                 {busyProvider === 'signout' ? 'در حال خروج…' : 'خروج از حساب'}
               </button>
             </div>
           </section>
 
-          <section className="border-[3px] border-[#0a0a0a] bg-white shadow-[6px_6px_0px_0px_#000]">
-            <header className="border-b-[3px] border-[#0a0a0a] bg-[#0a0a0a] px-3 py-1.5">
-              <h2 className="font-mono text-[11px] font-black uppercase tracking-widest text-[#FFDE03]">PROVIDERS</h2>
+          <section className="kl-panel overflow-hidden">
+            <header className="border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 px-4 py-2.5">
+              <h2 className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">PROVIDERS</h2>
             </header>
-            <ul className="divide-y-[2px] divide-dashed divide-[#0a0a0a]/20 p-3">
+            <ul className="divide-y divide-[var(--border-hairline)] p-4">
               {(['google', 'github', 'telegram'] as const).map((id) => {
                 const state = availability[id];
                 const tone =
-                  state.status === 'enabled' ? 'bg-[#00E599]' : state.status === 'disabled' ? 'bg-[#FFDE03]' : 'bg-[#E5E5E5]';
+                  state.status === 'enabled'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                    : state.status === 'disabled'
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                      : 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border-[var(--border-hairline)]';
                 return (
-                  <li key={id} className="py-2">
+                  <li key={id} className="py-2.5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[12px] font-black">{PROVIDER_LABEL[id]}</span>
-                      <span className={`flex items-center gap-1 border-[2px] border-[#0a0a0a] px-1.5 font-mono text-[9.5px] font-black uppercase ${tone}`}>
-                        {state.status === 'enabled' ? <Check className="h-2.5 w-2.5" /> : <X className="h-2.5 w-2.5" />}
+                      <span className="text-[12.5px] font-bold text-[var(--text-primary)]">{PROVIDER_LABEL[id]}</span>
+                      <span className={`flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${tone}`}>
+                        {state.status === 'enabled' ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
                         {state.status}
                       </span>
                     </div>
-                    {state.reason && <p className="mt-1 text-[10.5px] leading-4 text-[#666]">{state.reason}</p>}
+                    {state.reason && <p className="mt-1 text-[11px] leading-4 text-[var(--text-muted)]">{state.reason}</p>}
                   </li>
                 );
               })}
             </ul>
-            <p className="border-t-[2px] border-dashed border-[#0a0a0a]/30 px-3 py-2 font-mono text-[9.5px] text-[#777]" dir="ltr">
+            <p className="border-t border-[var(--border-hairline)] px-4 py-2 font-mono text-[10px] text-[var(--text-muted)]" dir="ltr">
               {SUPABASE_URL} · {providersRefreshedAt ? new Date(providersRefreshedAt).toLocaleTimeString('fa-IR') : '—'}
             </p>
           </section>
@@ -121,28 +118,27 @@ export const AccountPage: React.FC = () => {
         <LoginScreen />
       )}
 
-      <section className="mt-3 border-[2.5px] border-[#0a0a0a] bg-[#FFFBF0] p-3">
-        <h3 className="mb-1.5 text-[12px] font-black">راه‌اندازی ورود (کارهایی که فقط از داشبورد Supabase ممکن است)</h3>
-        <ol className="list-decimal space-y-1 pr-5 text-[11px] font-bold leading-5 text-[#333]">
+      <section className="mt-4 kl-panel p-4">
+        <h3 className="mb-2 text-[12.5px] font-bold text-[var(--text-primary)]">راه‌اندازی ورود (داشبورد Supabase)</h3>
+        <ol className="list-decimal space-y-1.5 pr-5 text-[11.5px] leading-6 text-[var(--text-secondary)]">
           <li>
-            <span className="font-mono text-[10.5px]">Authentication → Providers → GitHub</span> — Client ID/Secret اپ GitHub OAuth را وارد و فعال کنید.
+            <span className="font-mono text-[11px] text-[var(--text-primary)]">Authentication → Providers → GitHub</span> — Client ID/Secret را وارد و فعال کنید.
           </li>
           <li>
-            <span className="font-mono text-[10.5px]">Authentication → Providers → Google</span> — Client ID/Secret از Google Cloud Console را وارد و فعال کنید.
+            <span className="font-mono text-[11px] text-[var(--text-primary)]">Authentication → Providers → Google</span> — Client ID/Secret را وارد و فعال کنید.
           </li>
           <li>
-            <span className="font-mono text-[10.5px]">Authentication → URL Configuration</span> — دامنه‌ی همین پیش‌نمایش (و دامنه‌ی نهایی) را به Redirect allow list اضافه کنید.
+            <span className="font-mono text-[11px] text-[var(--text-primary)]">Authentication → URL Configuration</span> — دامنه‌ی برنامه را به Redirect allow list اضافه کنید.
           </li>
           <li>
-            <span className="font-mono text-[10.5px]">Edge Functions → telegram-auth → Secrets</span> — <span className="font-mono">TELEGRAM_BOT_TOKEN</span> را ست کنید و{' '}
-            <span className="font-mono">VITE_TELEGRAM_BOT_USERNAME</span> را در env اپ بگذارید.
+            <span className="font-mono text-[11px] text-[var(--text-primary)]">Edge Functions → telegram-auth → Secrets</span> — <span className="font-mono">TELEGRAM_BOT_TOKEN</span> را تنظیم کنید.
           </li>
         </ol>
         <a
           href="https://supabase.com/dashboard/project/rwuyuhjkitcnekpwmoml/auth/providers"
           target="_blank"
           rel="noreferrer"
-          className="mt-2 inline-flex items-center gap-1 border-[2px] border-[#0a0a0a] bg-white px-2 py-1 text-[11px] font-black hover:bg-[#FFDE03]"
+          className="mt-3 inline-flex items-center gap-1.5 kl-btn kl-btn--subtle kl-btn--sm"
         >
           <ExternalLink className="h-3 w-3" /> باز کردن داشبورد
         </a>

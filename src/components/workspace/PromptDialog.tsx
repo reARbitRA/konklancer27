@@ -10,18 +10,12 @@ interface PromptDialogProps {
   initialValue?: string;
   confirmLabel?: string;
   tone?: 'default' | 'danger';
-  /** اگر false باشد ورودی متنی نشان داده نمی‌شود و دیالوگ فقط تأیید می‌گیرد. */
   withInput?: boolean;
   validate?: (value: string) => string | null;
   onCancel: () => void;
   onConfirm: (value: string) => void;
 }
 
-/**
- * PromptDialog — دیالوگ بروتالیست برای نام‌گذاری/تأیید.
- * جایگزین window.prompt و window.confirm با ظاهر خود برنامه؛ روی
- * BrutalModal سوار است تا با بقیه‌ی دیالوگ‌ها یکدست بماند.
- */
 export const PromptDialog: React.FC<PromptDialogProps> = ({
   open,
   title,
@@ -72,31 +66,31 @@ export const PromptDialog: React.FC<PromptDialogProps> = ({
 
   return (
     <BrutalModal
+      isOpen={open}
       title={title}
       subtitle={description}
       icon={danger ? AlertTriangle : MessageSquare}
-      variant={danger ? 'ink' : 'accent'}
       size="sm"
       onClose={onCancel}
       footer={
         <div className="flex items-center justify-end gap-2">
-          <button type="button" onClick={onCancel} className="brutal-btn brutal-btn--ghost border-[2px]">
+          <button type="button" onClick={onCancel} className="kl-btn kl-btn--subtle kl-btn--sm">
             انصراف
           </button>
           <button
             type="submit"
             form="prompt-dialog-form"
-            className={`brutal-btn ${danger ? 'bg-[#FF3B30] text-white border-black' : 'brutal-btn--primary'}`}
+            className={`kl-btn kl-btn--sm ${danger ? 'kl-btn--danger' : 'kl-btn--primary'}`}
           >
             {confirmLabel}
           </button>
         </div>
       }
     >
-      <form id="prompt-dialog-form" onSubmit={submit} className="space-y-2.5">
+      <form id="prompt-dialog-form" onSubmit={submit} className="space-y-3">
         {withInput && (
           <label className="block">
-            {label && <span className="mb-1 block text-[11px] font-black uppercase tracking-wide text-[#555]">{label}</span>}
+            {label && <span className="mb-1.5 block text-[11.5px] font-semibold text-[var(--text-secondary)]">{label}</span>}
             <input
               ref={inputRef}
               value={value}
@@ -106,13 +100,13 @@ export const PromptDialog: React.FC<PromptDialogProps> = ({
               }}
               dir="ltr"
               aria-label={label ?? title}
-              className="brutal-input font-mono text-[12px] w-full"
+              className="kl-input font-mono text-[12.5px] w-full"
             />
           </label>
         )}
         {error && (
-          <p className="flex items-start gap-1 border-[2px] border-[#0a0a0a] bg-[#FF3B30] px-2 py-1 text-[11px] font-bold text-white">
-            <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" /> {error}
+          <p className="flex items-start gap-1.5 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11.5px] font-medium text-red-700 dark:text-red-300">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {error}
           </p>
         )}
       </form>

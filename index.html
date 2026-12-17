@@ -90,9 +90,20 @@
           e.stopImmediatePropagation();
         }
       }, true);
+
+      // Apply saved or system color theme before initial paint to prevent flash
+      (function () {
+        try {
+          var saved = localStorage.getItem('konklancer_theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = saved ? saved === 'dark' : prefersDark;
+          document.documentElement.classList.toggle('dark', isDark);
+          document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        } catch (e) {}
+      })();
     </script>
   </head>
-  <body class="bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/20 selection:text-emerald-300 min-h-screen">
+  <body class="antialiased min-h-screen">
     <div id="root"></div>
     <script>
       // --- Polyfills for older WebView / Samsung Internet / local file:// ---

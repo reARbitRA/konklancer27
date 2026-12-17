@@ -4,9 +4,9 @@ import { useAuth } from './AuthProvider';
 import { PROVIDER_LABEL, type LoginProviderId, type ProviderAvailability } from '../../services/auth';
 
 const STATUS_STYLE: Record<ProviderAvailability['status'], string> = {
-  enabled: 'bg-[#00E599] text-[#0a0a0a]',
-  disabled: 'bg-[#E8E6E0] text-[#555555]',
-  unknown: 'bg-[#FFDE03] text-[#0a0a0a]',
+  enabled: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300',
+  disabled: 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300',
+  unknown: 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--text-muted)]',
 };
 
 const STATUS_TEXT: Record<ProviderAvailability['status'], string> = {
@@ -21,7 +21,6 @@ const GoogleGlyph: React.FC<{ className?: string }> = ({ className }) => (
   </svg>
 );
 
-/** ویجت رسمی تلگرام: اسکریپت را در زمان نمایش دکمه لود می‌کند. */
 const TelegramLoginButton: React.FC<{ botUsername: string; onAuth: (payload: Record<string, unknown>) => void }> = ({ botUsername, onAuth }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
 
@@ -35,7 +34,7 @@ const TelegramLoginButton: React.FC<{ botUsername: string; onAuth: (payload: Rec
     script.async = true;
     script.setAttribute('data-telegram-login', botUsername.replace(/^@/, ''));
     script.setAttribute('data-size', 'large');
-    script.setAttribute('data-radius', '0');
+    script.setAttribute('data-radius', '8');
     script.setAttribute('data-request-access', 'write');
     script.setAttribute('data-onauth', 'onKonklancerTelegramAuth(user)');
     host.appendChild(script);
@@ -49,7 +48,6 @@ const TelegramLoginButton: React.FC<{ botUsername: string; onAuth: (payload: Rec
 };
 
 interface LoginScreenProps {
-  /** اگر true باشد تمام‌صفحه است (حالت اجباری)، وگرنه پنل داخل صفحه. */
   fullScreen?: boolean;
   onGuestContinue?: () => void;
   onClose?: () => void;
@@ -83,36 +81,36 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ fullScreen = false, on
   };
 
   const body = (
-    <div className={`w-full max-w-[560px] ${fullScreen ? '' : 'mx-auto'}`} data-testid="login-panel">
-      <div className="border-[3px] border-[#0a0a0a] bg-white shadow-[8px_8px_0px_0px_#000]">
+    <div className={`w-full max-w-[540px] ${fullScreen ? '' : 'mx-auto'}`} data-testid="login-panel">
+      <div className="kl-panel overflow-hidden shadow-[var(--shadow-dialog)]">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 border-b-[3px] border-[#0a0a0a] bg-[#0a0a0a] px-4 py-3">
-          <div className="flex items-center gap-2 text-[#FFFBF0]">
-            <div className="flex h-9 w-9 items-center justify-center border-[2px] border-[#FFDE03] bg-[#FFDE03] text-[#0a0a0a]">
-              <Zap className="h-5 w-5 fill-[#0a0a0a]" />
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--border-hairline)] bg-[var(--surface-subtle)]/70 px-5 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
+              <Zap className="h-4.5 w-4.5" />
             </div>
-            <div className="leading-none">
-              <div className="text-[15px] font-black tracking-tight">ورود به KONKLANCER</div>
-              <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-[#FFDE03]">SUPABASE AUTH · OAUTH + TELEGRAM</div>
+            <div className="leading-tight">
+              <div className="text-[14px] font-bold text-[var(--text-primary)]">ورود به KONKLANCER</div>
+              <div className="mt-0.5 font-mono text-[10.5px] uppercase tracking-wider text-[var(--text-muted)]">SUPABASE AUTH · OAUTH + TELEGRAM</div>
             </div>
           </div>
           {onClose && (
-            <button onClick={onClose} aria-label="بستن ورود" className="flex h-8 w-8 items-center justify-center border-[2px] border-[#FFFBF0] bg-white text-[#0a0a0a] hover:bg-[#FFDE03]">
+            <button onClick={onClose} aria-label="بستن ورود" className="w-8 h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors">
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
         {/* Body */}
-        <div className="space-y-3 p-4">
-          <p className="text-[12px] font-bold leading-6 text-[#333]">
-            با یکی از روش‌های زیر وارد شوید. نشست شما امن ذخیره می‌شود و با بستن مرورگر از بین نمی‌رود.
+        <div className="space-y-3.5 p-5">
+          <p className="text-[12.5px] leading-6 text-[var(--text-secondary)]">
+            با یکی از روش‌های زیر وارد شوید. نشست شما به‌صورت امن ذخیره می‌شود و با بستن مرورگر از بین نمی‌رود.
           </p>
 
           {error && (
-            <div className="flex items-start justify-between gap-2 border-[2px] border-[#0a0a0a] bg-[#FF3B30] px-3 py-2 text-[11.5px] font-bold text-white" role="alert">
-              <span className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {error}</span>
-              <button onClick={clearError} aria-label="بستن خطا"><X className="h-3.5 w-3.5" /></button>
+            <div className="flex items-start justify-between gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-[12px] font-medium text-red-700 dark:text-red-300" role="alert">
+              <span className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> {error}</span>
+              <button onClick={clearError} aria-label="بستن خطا"><X className="h-4 w-4" /></button>
             </div>
           )}
 
@@ -123,47 +121,47 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ fullScreen = false, on
             const canUse = state.status !== 'disabled' && (isTelegram ? Boolean(telegramBotUsername) : true);
             const Icon = id === 'google' ? GoogleGlyph : id === 'github' ? Github : Send;
             return (
-              <div key={id} className="border-[2.5px] border-[#0a0a0a]">
-                <div className="flex items-center gap-2 px-3 py-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center border-[2px] border-[#0a0a0a] bg-[#FFFBF0]">
-                    <Icon className="h-5 w-5" />
+              <div key={id} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)] overflow-hidden">
+                <div className="flex items-center gap-3 px-3.5 py-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-subtle)] border border-[var(--border-hairline)]">
+                    <Icon className="h-4.5 w-4.5" />
                   </span>
                   <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block text-[13px] font-black">{PROVIDER_LABEL[id]}</span>
-                    <span className={`mt-0.5 inline-block border-[2px] border-[#0a0a0a] px-1 text-[9px] font-black ${STATUS_STYLE[state.status]}`}>
+                    <span className="block text-[13px] font-bold text-[var(--text-primary)]">{PROVIDER_LABEL[id]}</span>
+                    <span className={`mt-0.5 inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_STYLE[state.status]}`}>
                       {STATUS_TEXT[state.status]}
                     </span>
                   </span>
                   {isTelegram ? (
-                    <span className="text-[10px] font-bold text-[#555]">ویجت رسمی</span>
+                    <span className="text-[11px] text-[var(--text-muted)] font-medium">ویجت رسمی</span>
                   ) : (
                     <button
                       onClick={() => void signInWithProvider(id)}
                       disabled={busy || !canUse}
                       aria-label={`ورود با ${PROVIDER_LABEL[id]}`}
-                      className="flex h-[38px] shrink-0 items-center gap-1.5 border-[2.5px] border-[#0a0a0a] bg-[#FFDE03] px-3 text-[12px] font-black shadow-[2px_2px_0px_0px_#000] transition-all hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-none disabled:cursor-not-allowed disabled:bg-[#E8E6E0] disabled:text-[#888] disabled:shadow-none"
+                      className="kl-btn kl-btn--primary !h-8 !px-3 !text-[11.5px] disabled:opacity-40"
                     >
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
+                      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LogIn className="h-3.5 w-3.5" />}
                       ورود
                     </button>
                   )}
                 </div>
 
                 {isTelegram && (
-                  <div className="border-t-[2px] border-[#0a0a0a] bg-[#FFFBF0] px-3 py-2">
+                  <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-subtle)]/40 px-3.5 py-2.5">
                     {telegramBotUsername ? (
                       <TelegramLoginButton botUsername={telegramBotUsername} onAuth={handleTelegramAuth} />
                     ) : (
-                      <div className="text-[10.5px] font-bold leading-5 text-[#555]">
-                        نام ربات تلگرام تنظیم نشده است. <code dir="ltr" className="bg-white px-1">VITE_TELEGRAM_BOT_USERNAME</code> را
-                        بگذارید و secret <code dir="ltr" className="bg-white px-1">TELEGRAM_BOT_TOKEN</code> را روی Supabase اضافه کنید.
+                      <div className="text-[11px] leading-5 text-[var(--text-muted)]">
+                        نام ربات تلگرام تنظیم نشده است. <code dir="ltr" className="px-1 rounded bg-[var(--surface-card)] border border-[var(--border-hairline)]">VITE_TELEGRAM_BOT_USERNAME</code> را
+                        قرار دهید و secret <code dir="ltr" className="px-1 rounded bg-[var(--surface-card)] border border-[var(--border-hairline)]">TELEGRAM_BOT_TOKEN</code> را در سرور تنظیم فرمایید.
                       </div>
                     )}
                   </div>
                 )}
 
                 {state.status !== 'enabled' && state.reason && (
-                  <div className="border-t-[2px] border-[#0a0a0a] bg-white px-3 py-1.5 text-[10px] font-bold text-[#555]">
+                  <div className="border-t border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 px-3.5 py-1.5 text-[10.5px] text-[var(--text-muted)]">
                     {state.reason}
                   </div>
                 )}
@@ -172,40 +170,39 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ fullScreen = false, on
           })}
 
           {telegramFailed && (
-            <div className="border-[2px] border-[#0a0a0a] bg-[#FF3B30] px-3 py-2 text-[11px] font-bold text-white">{telegramFailed}</div>
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-[11.5px] font-medium text-red-700 dark:text-red-300">{telegramFailed}</div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 border-t-[2.5px] border-[#0a0a0a] pt-3">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--border-hairline)] pt-3.5">
             <button
               onClick={() => void handleRefresh()}
               disabled={refreshing}
-              className="flex items-center gap-1.5 border-[2px] border-[#0a0a0a] bg-white px-2.5 py-1.5 text-[11px] font-black hover:bg-[#FFDE03]"
+              className="kl-btn kl-btn--subtle kl-btn--sm"
             >
               {refreshing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
               بررسی وضعیت providerها
             </button>
             {providersRefreshedAt && (
-              <span className="font-mono text-[10px] text-[#777]" dir="ltr">
+              <span className="font-mono text-[10.5px] text-[var(--text-muted)]" dir="ltr">
                 checked {new Date(providersRefreshedAt).toLocaleTimeString('en-GB')}
               </span>
             )}
-            <span className="ml-auto flex items-center gap-1 border-[2px] border-[#0a0a0a] bg-[#00E599] px-2 py-1 text-[10px] font-black">
-              <ShieldCheck className="h-3 w-3" /> PKCE · RLS
+            <span className="mr-auto inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+              <ShieldCheck className="h-3.5 w-3.5" /> PKCE · RLS
             </span>
           </div>
 
           {onGuestContinue && (
             <button
               onClick={onGuestContinue}
-              className="w-full border-[2.5px] border-[#0a0a0a] bg-white px-3 py-2 text-[12px] font-black hover:bg-[#F6F0E0]"
+              className="w-full kl-btn kl-btn--subtle justify-center"
             >
               ادامه به‌صورت مهمان (بدون حساب)
             </button>
           )}
 
-          <p className="text-[10px] leading-5 text-[#777]">
-            ورود تلگرام از ویجت رسمی تلگرام استفاده می‌کند و امضا در سرور (Edge Function) بررسی می‌شود؛
-            توکن ربات هرگز به مرورگر نمی‌آید.
+          <p className="text-[10.5px] leading-5 text-[var(--text-muted)]">
+            ورود تلگرام از ویجت رسمی تلگرام استفاده می‌کند و امضا در سرور بررسی می‌شود؛ توکن ربات به مرورگر ارسال نمی‌گردد.
           </p>
         </div>
       </div>
@@ -215,11 +212,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ fullScreen = false, on
   if (!fullScreen) return body;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#FFFBF0] p-4" data-testid="login-screen">
-      <div className="w-full max-w-[560px] space-y-3">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--surface-canvas)] p-4" data-testid="login-screen">
+      <div className="w-full max-w-[540px] space-y-3">
         {body}
-        <div className="flex items-center justify-center gap-1 text-[10px] font-bold text-[#777]">
-          <Check className="h-3 w-3" /> ساخته‌شده روی Supabase Auth — سازمان شما، داده‌ی شما
+        <div className="flex items-center justify-center gap-1 text-[11px] text-[var(--text-muted)]">
+          <Check className="h-3.5 w-3.5 text-emerald-500" /> امنیت احراز هویت با Supabase Auth
         </div>
       </div>
     </div>

@@ -23,21 +23,20 @@ interface FileTreeProps {
   onRename: (path: string) => void;
   onDelete: (path: string) => void;
   onNewFile: (folder: string) => void;
-  /** وقتی جست‌وجو فعال است، همه‌ی شاخه‌ها باز می‌مانند. */
   forceExpanded?: boolean;
 }
 
 const KIND_STYLE: Record<string, { icon: React.ElementType; className: string }> = {
-  py: { icon: FileCode2, className: 'text-[#0066FF]' },
-  ts: { icon: FileType2, className: 'text-[#0066FF]' },
-  js: { icon: FileType2, className: 'text-[#7a5c00]' },
-  json: { icon: FileJson2, className: 'text-[#7a5c00]' },
-  md: { icon: FileText, className: 'text-[#333333]' },
-  html: { icon: Hash, className: 'text-[#FF4D00]' },
-  css: { icon: Hash, className: 'text-[#8B5CF6]' },
-  sh: { icon: FileCode2, className: 'text-[#00875A]' },
-  yaml: { icon: FileText, className: 'text-[#8B5CF6]' },
-  txt: { icon: FileText, className: 'text-[#555555]' },
+  py: { icon: FileCode2, className: 'text-sky-500' },
+  ts: { icon: FileType2, className: 'text-indigo-500' },
+  js: { icon: FileType2, className: 'text-amber-500' },
+  json: { icon: FileJson2, className: 'text-amber-500' },
+  md: { icon: FileText, className: 'text-[var(--text-secondary)]' },
+  html: { icon: Hash, className: 'text-orange-500' },
+  css: { icon: Hash, className: 'text-violet-500' },
+  sh: { icon: FileCode2, className: 'text-emerald-500' },
+  yaml: { icon: FileText, className: 'text-violet-500' },
+  txt: { icon: FileText, className: 'text-[var(--text-muted)]' },
 };
 
 interface RowProps {
@@ -78,10 +77,10 @@ const Row: React.FC<RowProps> = ({
   return (
     <div>
       <div
-        className={`group flex h-[26px] items-center gap-1 border-[2px] pe-1 text-[12px] transition-colors ${
+        className={`group flex h-[28px] items-center gap-1 rounded-lg pe-1 text-[12px] transition-colors ${
           isActive
-            ? 'border-[#0a0a0a] bg-[#FFDE03] font-bold text-[#0a0a0a]'
-            : 'border-transparent text-[#0a0a0a] hover:border-[#0a0a0a] hover:bg-[#F6F0E0]'
+            ? 'bg-indigo-500/12 font-semibold text-indigo-700 dark:text-indigo-300 border border-indigo-500/25'
+            : 'border border-transparent text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]'
         }`}
         style={{ paddingInlineStart: `${6 + depth * 12}px` }}
         dir="ltr"
@@ -94,26 +93,28 @@ const Row: React.FC<RowProps> = ({
         >
           {isFolder ? (
             <>
-              <Chevron className="h-3 w-3 shrink-0 text-[#0a0a0a]" />
+              <Chevron className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
               {isOpen ? (
-                <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#7a5c00]" />
+                <FolderOpen className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               ) : (
-                <Folder className="h-3.5 w-3.5 shrink-0 text-[#7a5c00]" />
+                <Folder className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               )}
             </>
           ) : (
             <>
-              <span className="w-3 shrink-0" />
+              <span className="w-3.5 shrink-0" />
               <FileIcon className={`h-3.5 w-3.5 shrink-0 ${style.className}`} />
             </>
           )}
-          <span className={`truncate ${dirty ? 'italic underline decoration-[#FF4D00] decoration-2 underline-offset-2' : ''}`}>{node.name}</span>
+          <span className={`truncate ${dirty ? 'italic underline decoration-amber-500 decoration-2 underline-offset-2' : ''}`}>
+            {node.name}
+          </span>
           {isFolder && (
-            <span className="ms-1 text-[10px] font-bold tabular-nums text-[#555555] group-hover:text-[#0a0a0a]">
+            <span className="ms-1 text-[10px] font-medium tabular-nums text-[var(--text-muted)]">
               {node.children.length}
             </span>
           )}
-          {dirty && <span className="h-2 w-2 shrink-0 border-2 border-[#0a0a0a] bg-[#FF4D00]" aria-label="ویرایش‌شده در این نشست" />}
+          {dirty && <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-amber-500" aria-label="ویرایش‌شده در این نشست" />}
         </button>
 
         <span className="hidden shrink-0 items-center gap-0.5 group-hover:flex">
@@ -124,7 +125,7 @@ const Row: React.FC<RowProps> = ({
                 event.stopPropagation();
                 onNewFile(node.path);
               }}
-              className="border-[2px] border-transparent p-0.5 text-[#555555] hover:border-[#0a0a0a] hover:bg-[#00E599] hover:text-[#0a0a0a]"
+              className="rounded p-1 text-[var(--text-muted)] hover:bg-emerald-500/15 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
               title="فایل جدید در این پوشه"
             >
               <Plus className="h-3 w-3" />
@@ -137,7 +138,7 @@ const Row: React.FC<RowProps> = ({
                   event.stopPropagation();
                   onRename(node.path);
                 }}
-                className="border-[2px] border-transparent p-0.5 text-[#555555] hover:border-[#0a0a0a] hover:bg-[#0066FF] hover:text-white"
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-indigo-500/15 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
                 title="تغییر نام"
               >
                 <Pencil className="h-3 w-3" />
@@ -148,7 +149,7 @@ const Row: React.FC<RowProps> = ({
                   event.stopPropagation();
                   onDelete(node.path);
                 }}
-                className="border-[2px] border-transparent p-0.5 text-[#555555] hover:border-[#0a0a0a] hover:bg-[#FF3B30] hover:text-white"
+                className="rounded p-1 text-[var(--text-muted)] hover:bg-red-500/15 hover:text-red-600 dark:hover:text-red-400 transition-colors"
                 title="حذف فایل"
               >
                 <Trash2 className="h-3 w-3" />
@@ -158,7 +159,7 @@ const Row: React.FC<RowProps> = ({
         </span>
 
         {!isFolder && node.size !== undefined && (
-          <span className="shrink-0 font-mono text-[9px] font-bold text-[#777777] group-hover:hidden">
+          <span className="shrink-0 font-mono text-[9.5px] text-[var(--text-muted)] group-hover:hidden tabular-nums">
             {formatBytes(node.size)}
           </span>
         )}
@@ -202,7 +203,6 @@ export const FileTree: React.FC<FileTreeProps> = ({
   const knownRef = useRef<Set<string>>(new Set(folders));
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(folders));
 
-  // فقط پوشه‌های تازه باز می‌شوند؛ پوشه‌هایی که کاربر بسته است بسته می‌مانند (مثل VS Code).
   useEffect(() => {
     const fresh = folders.filter((folder) => !knownRef.current.has(folder));
     if (fresh.length === 0) return;
@@ -224,16 +224,16 @@ export const FileTree: React.FC<FileTreeProps> = ({
 
   if (nodes.length === 0) {
     return (
-      <div className="px-3 py-6 text-center text-[11px] leading-relaxed font-bold text-[#555555]">
+      <div className="px-3 py-6 text-center text-[11.5px] leading-relaxed text-[var(--text-muted)]">
         هنوز فایلی تولید نشده است.
         <br />
-        از دکمه‌ی «تولید سورس» شروع کنید یا فایل جدید بسازید.
+        از دکمه‌ی «تولید معماری و فایل‌ها» شروع کنید یا فایل جدید بسازید.
       </div>
     );
   }
 
   return (
-    <div className="py-1" dir="ltr">
+    <div className="py-1 space-y-0.5" dir="ltr">
       {nodes.map((node) => (
         <Row
           key={node.path}

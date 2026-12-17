@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { ChevronDown } from 'lucide-react';
 
 interface BrutalCollapsibleProps {
   title: string;
@@ -18,6 +19,15 @@ interface BrutalCollapsibleProps {
   storageKey?: string;
 }
 
+const BADGE_CLASSES: Record<NonNullable<BrutalCollapsibleProps['badgeVariant']>, string> = {
+  accent: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+  ink: 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300',
+  electric: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+  mint: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+  orange: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+  violet: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+};
+
 export const BrutalCollapsible: React.FC<BrutalCollapsibleProps> = ({
   title,
   subtitle,
@@ -27,7 +37,6 @@ export const BrutalCollapsible: React.FC<BrutalCollapsibleProps> = ({
   defaultOpen = true,
   open: controlledOpen,
   onToggle,
-  variant = 'default',
   collapsible = true,
   actions,
   children,
@@ -37,12 +46,13 @@ export const BrutalCollapsible: React.FC<BrutalCollapsibleProps> = ({
   const [internalOpen, setInternalOpen] = useState(() => {
     if (storageKey) {
       try {
-        const saved = localStorage.getItem(`brutal-collapse:${storageKey}`);
+        const saved = localStorage.getItem(`kl-collapse:${storageKey}`);
         if (saved !== null) return saved === '1';
       } catch {}
     }
     return defaultOpen;
   });
+
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen! : internalOpen;
 
@@ -50,64 +60,70 @@ export const BrutalCollapsible: React.FC<BrutalCollapsibleProps> = ({
     const next = !open;
     if (!isControlled) setInternalOpen(next);
     if (storageKey) {
-      try { localStorage.setItem(`brutal-collapse:${storageKey}`, next ? '1' : '0'); } catch {}
+      try {
+        localStorage.setItem(`kl-collapse:${storageKey}`, next ? '1' : '0');
+      } catch {}
     }
     onToggle?.(next);
   };
 
-  const headerBg =
-    variant === 'accent' ? 'bg-[#FFDE03] text-[#0a0a0a]' :
-    variant === 'ink' ? 'bg-[#0a0a0a] text-[#FFFBF0]' :
-    variant === 'electric' ? 'bg-[#0066FF] text-white' :
-    'bg-white text-[#0a0a0a]';
-
-  const headerClass = `w-full flex items-center justify-between gap-3 px-4 py-3 border-b-[2.5px] border-[#0a0a0a] text-left transition-colors ${headerBg} ${collapsible ? 'cursor-pointer hover:brightness-[0.98]' : ''}`;
-
   return (
-    <div className={`brutal-panel overflow-hidden ${className}`}>
+    <section className={`kl-panel overflow-hidden ${className}`}>
       <button
         type="button"
         onClick={collapsible ? toggle : undefined}
-        className={headerClass}
-        style={{ cursor: collapsible ? 'pointer' : 'default' }}
+        className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-right transition-colors ${
+          open ? 'border-b border-[var(--border-hairline)]' : ''
+        } ${collapsible ? 'cursor-pointer hover:bg-[var(--surface-subtle)]/60' : 'cursor-default'}`}
         aria-expanded={open}
       >
-        <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {Icon && (
-            <div className={`w-8 h-8 shrink-0 border-[2px] border-[#0a0a0a] flex items-center justify-center ${variant === 'ink' ? 'bg-white text-black' : 'bg-[#0a0a0a] text-white'}`}>
+            <div className="w-8 h-8 shrink-0 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] flex items-center justify-center">
               <Icon className="w-4 h-4" />
             </div>
           )}
           <div className="min-w-0 text-right">
-            <div className="text-[12px] font-black tracking-[0.05em] uppercase leading-none truncate">{title}</div>
-            {subtitle && <div className="text-[11px] font-medium opacity-70 mt-0.5 truncate normal-case tracking-normal">{subtitle}</div>}
+            <div className="text-[13.5px] font-bold leading-snug text-[var(--text-primary)] truncate">{title}</div>
+            {subtitle && <div className="text-[11.5px] text-[var(--text-muted)] mt-0.5 truncate">{subtitle}</div>}
           </div>
           {badge !== undefined && (
-            <span className={`brutal-badge brutal-badge--${badgeVariant} shrink-0`}>{badge}</span>
+            <span className={`px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 ${BADGE_CLASSES[badgeVariant]}`}>
+              {badge}
+            </span>
           )}
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {actions && <span onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5">{actions}</span>}
+          {actions && (
+            <span onClick={(e) => e.stopPropagation()} className="flex items-center gap-1.5">
+              {actions}
+            </span>
+          )}
           {collapsible && (
-            <span className={`w-7 h-7 border-[2px] border-[#0a0a0a] flex items-center justify-center shrink-0 transition-transform ${open ? 'bg-[#0a0a0a] text-white' : 'bg-white text-[#0a0a0a]'}`}>
-              {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            <span className="w-7 h-7 rounded-lg text-[var(--text-muted)] flex items-center justify-center shrink-0">
+              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
             </span>
           )}
         </div>
       </button>
 
-      {open && (
-        <div className="overflow-hidden animate-brutal-in">
-          <div className="p-4 bg-white">
-            {children}
-          </div>
-        </div>
-      )}
-    </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className="overflow-hidden"
+          >
+            <div className="p-4 sm:p-5 bg-[var(--surface-card)]">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
   );
 };
 
-// Compact header-only collapsible for dense layouts
 export const BrutalSectionToggle: React.FC<{
   label: string;
   count?: number;
@@ -118,13 +134,21 @@ export const BrutalSectionToggle: React.FC<{
   <button
     type="button"
     onClick={onToggle}
-    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 border-[2px] border-[#0a0a0a] text-[11px] font-black uppercase tracking-widest transition-all ${open ? 'bg-[#0a0a0a] text-white shadow-[2px_2px_0px_0px_#0a0a0a]' : 'bg-white text-[#0a0a0a] hover:bg-[#FFFBF0]'}`}
+    className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-[12.5px] font-semibold transition-all ${
+      open
+        ? 'bg-[var(--surface-subtle)] border-[var(--border-strong)] text-[var(--text-primary)]'
+        : 'bg-[var(--surface-card)] border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)]'
+    }`}
   >
     <span className="flex items-center gap-2">
-      {Icon && <Icon className="w-3.5 h-3.5" />}
+      {Icon && <Icon className="w-4 h-4" />}
       {label}
-      {count !== undefined && <span className={`px-1.5 py-0.5 text-[10px] font-mono border ${open ? 'bg-white text-black border-white' : 'bg-[#FFDE03] text-black border-black'}`}>{count}</span>}
+      {count !== undefined && (
+        <span className="px-1.5 py-0.5 rounded-md text-[11px] font-mono tabular-nums bg-[var(--surface-subtle)] text-[var(--text-muted)]">
+          {count}
+        </span>
+      )}
     </span>
-    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
+    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
   </button>
 );

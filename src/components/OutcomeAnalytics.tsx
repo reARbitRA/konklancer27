@@ -41,19 +41,31 @@ const BUCKET_ICON: Record<string, React.ElementType> = {
 };
 
 const STATUS_STYLE: Record<BidStatus, string> = {
-  sent: 'bg-white text-[#0a0a0a]',
-  won: 'bg-[#00E599] text-[#0a0a0a]',
-  lost: 'bg-[#FF3B30] text-white',
-  no_reply: 'bg-[#FFDE03] text-[#0a0a0a]',
-  withdrawn: 'bg-[#E8E6E0] text-[#555555]',
+  sent: 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-hairline)]',
+  won: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+  lost: 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30',
+  no_reply: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
+  withdrawn: 'bg-[var(--surface-subtle)] text-[var(--text-muted)] border-[var(--border-hairline)]',
 };
 
 function RateBar({ bucket }: { bucket: StatsBucket }) {
   const pct = bucket.winRate === null ? 0 : Math.round(bucket.winRate * 100);
   return (
-    <div className="h-[10px] w-full border-[2px] border-[#0a0a0a] bg-white" role="img" aria-label={`نرخ برد ${bucket.label}: ${formatPercent(bucket.winRate)}`}>
+    <div
+      className="h-2 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--surface-subtle)] overflow-hidden"
+      role="img"
+      aria-label={`نرخ برد ${bucket.label}: ${formatPercent(bucket.winRate)}`}
+    >
       <div
-        className={`h-full ${bucket.winRate === null ? 'bg-[#E8E6E0]' : pct >= 50 ? 'bg-[#00E599]' : pct >= 25 ? 'bg-[#FFDE03]' : 'bg-[#FF3B30]'}`}
+        className={`h-full rounded-full transition-all ${
+          bucket.winRate === null
+            ? 'bg-slate-400/40'
+            : pct >= 50
+              ? 'bg-emerald-500'
+              : pct >= 25
+                ? 'bg-amber-500'
+                : 'bg-red-500'
+        }`}
         style={{ width: `${pct}%` }}
       />
     </div>
@@ -63,39 +75,50 @@ function RateBar({ bucket }: { bucket: StatsBucket }) {
 function BucketTable({ title, buckets, icon }: { title: string; buckets: StatsBucket[]; icon: React.ElementType }) {
   if (buckets.length === 0) {
     return (
-      <div className="p-3 text-[11px] font-bold text-[#555]">
+      <div className="p-3 text-[12px] text-[var(--text-muted)]">
         هنوز داده‌ای در این دسته‌بندی نیست. با ثبت پیشنهاد و نتیجه‌اش، جدول پر می‌شود.
       </div>
     );
   }
   const Icon = icon;
   return (
-    <div className="overflow-x-auto brutal-scroll">
-      <table className="w-full border-collapse text-[11.5px]" data-testid={`stats-table-${title}`}>
+    <div className="overflow-x-auto kl-scroll rounded-xl border border-[var(--border-hairline)]">
+      <table className="w-full border-collapse text-[12px]" data-testid={`stats-table-${title}`}>
         <thead>
-          <tr className="bg-[#0a0a0a] text-[#FFFBF0]">
-            <th className="border-[2px] border-[#0a0a0a] px-2 py-1.5 text-right font-black"><span className="inline-flex items-center gap-1"><Icon className="w-3 h-3" /> {title}</span></th>
-            <th className="border-[2px] border-[#0a0a0a] px-2 py-1.5 font-black">کل</th>
-            <th className="border-[2px] border-[#0a0a0a] px-2 py-1.5 font-black">برنده</th>
-            <th className="border-[2px] border-[#0a0a0a] px-2 py-1.5 font-black">نرخ برد</th>
-            <th className="border-[2px] border-[#0a0a0a] px-2 py-1.5 font-black w-[120px]">نمودار</th>
+          <tr className="bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-b border-[var(--border-hairline)]">
+            <th className="px-3 py-2 text-right font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <Icon className="w-3.5 h-3.5 text-indigo-500" /> {title}
+              </span>
+            </th>
+            <th className="px-3 py-2 font-semibold">کل</th>
+            <th className="px-3 py-2 font-semibold">برنده</th>
+            <th className="px-3 py-2 font-semibold">نرخ برد</th>
+            <th className="px-3 py-2 font-semibold w-[130px]">نمودار</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-[var(--border-hairline)]">
           {buckets.map((bucket) => (
-            <tr key={bucket.key} className="odd:bg-white even:bg-[#FFFBF0]">
-              <td className="border-[2px] border-[#0a0a0a] px-2 py-1.5 font-bold">
-                <span className="inline-flex items-center gap-1">
+            <tr key={bucket.key} className="hover:bg-[var(--surface-subtle)]/50 transition-colors">
+              <td className="px-3 py-2 font-medium text-[var(--text-primary)]">
+                <span className="inline-flex items-center gap-1.5">
                   {bucket.label}
                   {bucket.insufficientSample && (
-                    <span className="border-[2px] border-[#0a0a0a] bg-[#FFDE03] px-1 text-[9px] font-black" title={bucket.sampleNote}>نمونه ناکافی</span>
+                    <span
+                      className="rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 text-[10px] font-semibold"
+                      title={bucket.sampleNote}
+                    >
+                      نمونه ناکافی
+                    </span>
                   )}
                 </span>
               </td>
-              <td className="border-[2px] border-[#0a0a0a] px-2 py-1.5 text-center font-mono font-black">{toPersianDigits(bucket.total)}</td>
-              <td className="border-[2px] border-[#0a0a0a] px-2 py-1.5 text-center font-mono font-black">{toPersianDigits(bucket.won)}</td>
-              <td className="border-[2px] border-[#0a0a0a] px-2 py-1.5 text-center font-mono font-black">{formatPercent(bucket.winRate)}</td>
-              <td className="border-[2px] border-[#0a0a0a] px-2 py-1.5"><RateBar bucket={bucket} /></td>
+              <td className="px-3 py-2 text-center font-mono font-semibold tabular-nums">{toPersianDigits(bucket.total)}</td>
+              <td className="px-3 py-2 text-center font-mono font-semibold tabular-nums">{toPersianDigits(bucket.won)}</td>
+              <td className="px-3 py-2 text-center font-mono font-semibold tabular-nums">{formatPercent(bucket.winRate)}</td>
+              <td className="px-3 py-2">
+                <RateBar bucket={bucket} />
+              </td>
             </tr>
           ))}
         </tbody>
@@ -127,16 +150,19 @@ export const OutcomeAnalytics: React.FC<{ apiTokenConfigured?: boolean }> = () =
       setBids(nextBids);
       setAlerts(nextAlerts);
     } catch (err: any) {
-      const message = err instanceof ApiError && err.status === 401
-        ? 'این سرور API را با توکن محافظت می‌کند. توکن را در تنظیمات → امنیت وارد کنید.'
-        : err?.message || 'خطا در دریافت آمار';
+      const message =
+        err instanceof ApiError && err.status === 401
+          ? 'این سرور API را با توکن محافظت می‌کند. توکن را در تنظیمات → امنیت وارد کنید.'
+          : err?.message || 'خطا در دریافت آمار';
       setError(message);
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   const visibleBids = useMemo(
     () => (filter === 'all' ? bids : bids.filter((bid) => bid.status === filter)),
@@ -175,46 +201,51 @@ export const OutcomeAnalytics: React.FC<{ apiTokenConfigured?: boolean }> = () =
 
   return (
     <div className="space-y-4 max-w-[1500px] mx-auto" data-testid="outcome-analytics">
-      <BrutalCollapsible title="کارنامه‌ی پیشنهادها و کالیبراسیون" icon={BarChart3} variant="ink" defaultOpen storageKey="analytics-overview">
-        <div className="space-y-3">
+      <BrutalCollapsible title="کارنامه‌ی پیشنهادها و کالیبراسیون" icon={BarChart3} defaultOpen storageKey="analytics-overview">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="brutal-badge brutal-badge--accent">ثبت دستی، بدون ارسال خودکار</span>
+            <span className="kl-badge kl-badge--accent">ثبت دستی، بدون ارسال خودکار</span>
             {overall && (
-              <span className={`brutal-badge ${overall.insufficientSample ? 'brutal-badge--ink' : 'brutal-badge--mint'}`}>
+              <span className={`kl-badge ${overall.insufficientSample ? 'kl-badge--warn' : 'kl-badge--mint'}`}>
                 {overall.insufficientSample ? 'تخمین اولیه، نمونه ناکافی' : 'کالیبره‌شده با داده‌ی واقعی'}
               </span>
             )}
-            <button onClick={() => void load()} disabled={loading} className="brutal-btn brutal-btn--ghost border-[2px] ml-auto">
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />} بازخوانی
+            <button onClick={() => void load()} disabled={loading} className="kl-btn kl-btn--subtle kl-btn--sm mr-auto">
+              {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+              <span>بازخوانی</span>
             </button>
           </div>
 
           {error && (
-            <div className="flex items-start justify-between gap-2 border-[2.5px] border-black bg-[#FF3B30] px-3 py-2 text-[12px] font-bold text-white">
+            <div className="flex items-start justify-between gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-[12px] font-medium text-red-700 dark:text-red-300">
               <span>{error}</span>
-              <button onClick={() => setError(null)} aria-label="بستن خطا"><X className="w-4 h-4" /></button>
+              <button onClick={() => setError(null)} aria-label="بستن خطا">
+                <X className="w-4 h-4" />
+              </button>
             </div>
           )}
 
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {[
-              { label: 'کل پیشنهادها', value: overall ? toPersianDigits(overall.total) : '—', icon: Layers, bg: 'bg-white' },
-              { label: 'بسته‌شده', value: overall ? toPersianDigits(overall.closed) : '—', icon: Check, bg: 'bg-[#E8E6E0]' },
-              { label: 'برنده', value: overall ? toPersianDigits(overall.won) : '—', icon: Trophy, bg: 'bg-[#00E599]' },
-              { label: 'نرخ برد', value: overall ? formatPercent(overall.winRate) : '—', icon: Target, bg: 'bg-[#FFDE03]' },
+              { label: 'کل پیشنهادها', value: overall ? toPersianDigits(overall.total) : '—', icon: Layers, accent: 'text-indigo-500' },
+              { label: 'بسته‌شده', value: overall ? toPersianDigits(overall.closed) : '—', icon: Check, accent: 'text-sky-500' },
+              { label: 'برنده', value: overall ? toPersianDigits(overall.won) : '—', icon: Trophy, accent: 'text-emerald-500' },
+              { label: 'نرخ برد', value: overall ? formatPercent(overall.winRate) : '—', icon: Target, accent: 'text-amber-500' },
             ].map((card) => (
-              <div key={card.label} className={`border-[2.5px] border-black ${card.bg} p-3 shadow-[3px_3px_0px_0px_#000]`}>
-                <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-[#333]">
-                  <card.icon className="w-3.5 h-3.5" /> {card.label}
+              <div key={card.label} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 p-3.5">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-muted)]">
+                  <card.icon className={`w-3.5 h-3.5 ${card.accent}`} /> {card.label}
                 </div>
-                <div className="mt-1 font-mono text-[22px] font-black leading-none">{card.value}</div>
+                <div className="mt-1.5 font-mono text-[22px] font-bold text-[var(--text-primary)] leading-none tabular-nums">
+                  {card.value}
+                </div>
               </div>
             ))}
           </div>
 
           {overall && overall.insufficientSample && (
-            <div className="flex items-start gap-2 border-[2.5px] border-black bg-[#FFDE03] px-3 py-2 text-[11.5px] font-bold">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[12px] text-amber-800 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
               <span>
                 برای کالیبره‌کردن نرخ برد به حداقل {toPersianDigits(stats?.minSample ?? 30)} نتیجه‌ی ثبت‌شده نیاز است؛
                 اکنون {toPersianDigits(overall.closed)} نتیجه ثبت شده. تا آن زمان این عدد فقط «تخمین اولیه» است.
@@ -224,69 +255,91 @@ export const OutcomeAnalytics: React.FC<{ apiTokenConfigured?: boolean }> = () =
         </div>
       </BrutalCollapsible>
 
-      <BrutalCollapsible title="تفکیک بر پایه‌ی پلتفرم، دسته و بودجه" icon={Target} variant="accent" defaultOpen storageKey="analytics-breakdown">
-        <div className="space-y-3">
+      <BrutalCollapsible title="تفکیک بر پایه‌ی پلتفرم، دسته و بودجه" icon={Target} defaultOpen storageKey="analytics-breakdown">
+        <div className="space-y-4">
           <BucketTable title="پلتفرم" buckets={stats?.byPlatform ?? []} icon={BUCKET_ICON.byPlatform} />
           <BucketTable title="دسته" buckets={stats?.byCategory ?? []} icon={BUCKET_ICON.byCategory} />
           <BucketTable title="بازه‌ی بودجه" buckets={stats?.byBudgetBand ?? []} icon={BUCKET_ICON.byBudgetBand} />
         </div>
       </BrutalCollapsible>
 
-      <BrutalCollapsible title={`پیشنهادهای ثبت‌شده (${toPersianDigits(bids.length)})`} icon={Trophy} variant="ink" defaultOpen storageKey="analytics-bids">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-1">
+      <BrutalCollapsible title={`پیشنهادهای ثبت‌شده (${toPersianDigits(bids.length)})`} icon={Trophy} defaultOpen storageKey="analytics-bids">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             {(['all', 'sent', 'won', 'lost', 'no_reply', 'withdrawn'] as const).map((key) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => setFilter(key)}
                 aria-pressed={filter === key}
-                className={`border-[2px] border-[#0a0a0a] px-2 py-1 text-[11px] font-black ${filter === key ? 'bg-[#0a0a0a] text-white' : 'bg-white hover:bg-[#FFDE03]'}`}
+                className={`rounded-lg border px-2.5 py-1 text-[11.5px] font-semibold transition-colors tabular-nums ${
+                  filter === key
+                    ? 'bg-indigo-600 text-white border-transparent'
+                    : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                {key === 'all' ? 'همه' : BID_STATUS_LABEL[key]} ({toPersianDigits(key === 'all' ? bids.length : bids.filter((b) => b.status === key).length)})
+                {key === 'all' ? 'همه' : BID_STATUS_LABEL[key]} (
+                {toPersianDigits(key === 'all' ? bids.length : bids.filter((b) => b.status === key).length)})
               </button>
             ))}
-            <button onClick={() => setShowRecent((v) => !v)} className="ml-auto flex items-center gap-1 border-[2px] border-[#0a0a0a] bg-white px-2 py-1 text-[11px] font-black">
-              {showRecent ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />} جزئیات
+            <button
+              type="button"
+              onClick={() => setShowRecent((v) => !v)}
+              className="mr-auto flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              {showRecent ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />} جزئیات
             </button>
           </div>
 
           {visibleBids.length === 0 && (
-            <div className="border-[2px] border-dashed border-[#0a0a0a] bg-[#FFFBF0] p-4 text-center text-[11.5px] font-bold text-[#555]">
+            <div className="rounded-xl border border-dashed border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 p-6 text-center text-[12px] text-[var(--text-muted)]">
               پیشنهادی با این فیلتر نیست. از صفحه‌ی قیف، روی یک پروژه «ثبت پیشنهاد» بزنید.
             </div>
           )}
 
           {visibleBids.length > 0 && (
-            <div className="space-y-1" data-testid="bids-list">
+            <div className="space-y-2" data-testid="bids-list">
               {visibleBids.map((bid) => (
-                <div key={bid.id} className="border-[2px] border-[#0a0a0a] bg-white">
-                  <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
-                    <span className={`border-[2px] border-[#0a0a0a] px-1.5 py-0.5 text-[10px] font-black ${STATUS_STYLE[bid.status]}`}>{BID_STATUS_LABEL[bid.status]}</span>
-                    <span className="min-w-0 flex-1 truncate text-[11.5px] font-bold" title={bid.title || bid.projectId}>{bid.title || bid.projectId}</span>
-                    <span className="font-mono text-[10px] text-[#555]" dir="ltr">{bid.platform || '—'}</span>
-                    <span className="font-mono text-[10px] text-[#555]">{bid.budgetBid ? `${toPersianDigits(bid.budgetBid.toLocaleString('en-US'))} تومان` : '—'}</span>
-                    <span className="font-mono text-[10px] text-[#777]" dir="ltr">{bid.bidAt.slice(0, 10)}</span>
+                <div key={bid.id} className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-card)] overflow-hidden">
+                  <div className="flex flex-wrap items-center gap-2.5 px-3 py-2.5">
+                    <span className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold ${STATUS_STYLE[bid.status]}`}>
+                      {BID_STATUS_LABEL[bid.status]}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[var(--text-primary)]" title={bid.title || bid.projectId}>
+                      {bid.title || bid.projectId}
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--text-muted)]" dir="ltr">
+                      {bid.platform || '—'}
+                    </span>
+                    <span className="font-mono text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      {bid.budgetBid ? `${toPersianDigits(bid.budgetBid.toLocaleString('en-US'))} تومان` : '—'}
+                    </span>
+                    <span className="font-mono text-[10.5px] text-[var(--text-muted)] tabular-nums" dir="ltr">
+                      {bid.bidAt.slice(0, 10)}
+                    </span>
                   </div>
                   {showRecent && (
-                    <div className="flex flex-wrap items-center gap-1 border-t-[2px] border-[#0a0a0a] bg-[#FFFBF0] px-2 py-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 px-3 py-2">
                       {(['won', 'lost', 'no_reply', 'withdrawn'] as BidStatus[]).map((status) => (
                         <button
                           key={status}
+                          type="button"
                           onClick={() => void applyStatus(bid, status)}
                           disabled={busyId === bid.id || bid.status === status}
-                          className={`border-[2px] border-[#0a0a0a] px-1.5 py-0.5 text-[10px] font-black disabled:opacity-40 ${STATUS_STYLE[status]}`}
+                          className={`rounded-md border px-2 py-0.5 text-[10.5px] font-semibold disabled:opacity-40 transition-colors ${STATUS_STYLE[status]}`}
                         >
                           {BID_STATUS_LABEL[status]}
                         </button>
                       ))}
-                      {bid.notes && <span className="text-[10px] text-[#555] truncate max-w-[280px]">{bid.notes}</span>}
+                      {bid.notes && <span className="text-[11px] text-[var(--text-muted)] truncate max-w-[280px]">{bid.notes}</span>}
                       <button
+                        type="button"
                         onClick={() => void removeBid(bid)}
                         disabled={busyId === bid.id}
                         aria-label={`حذف پیشنهاد ${bid.title || bid.projectId}`}
-                        className="ml-auto border-[2px] border-[#0a0a0a] bg-white p-1 hover:bg-[#FF3B30] hover:text-white disabled:opacity-40"
+                        className="mr-auto rounded-md border border-[var(--border-hairline)] bg-[var(--surface-card)] p-1.5 text-[var(--text-muted)] hover:bg-red-600 hover:text-white hover:border-transparent disabled:opacity-40 transition-colors"
                       >
-                        {busyId === bid.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
+                        {busyId === bid.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                       </button>
                     </div>
                   )}
@@ -297,20 +350,37 @@ export const OutcomeAnalytics: React.FC<{ apiTokenConfigured?: boolean }> = () =
         </div>
       </BrutalCollapsible>
 
-      <BrutalCollapsible title="اعلان‌ها و اتصال سرور" icon={BellRing} variant="accent" defaultOpen={false} storageKey="analytics-alerts">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11.5px] font-bold">
-          <div className={`border-[2px] border-[#0a0a0a] p-2 ${alerts?.enabled ? 'bg-[#00E599]' : 'bg-[#FFDE03]'}`}>
-            <div className="flex items-center gap-1 font-black"><BellRing className="w-3.5 h-3.5" /> اعلان تلگرام</div>
-            <div className="mt-1">
+      <BrutalCollapsible title="اعلان‌ها و اتصال سرور" icon={BellRing} defaultOpen={false} storageKey="analytics-alerts">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px]">
+          <div
+            className={`rounded-xl border p-3.5 ${
+              alerts?.enabled
+                ? 'bg-emerald-500/10 border-emerald-500/25 text-emerald-800 dark:text-emerald-200'
+                : 'bg-amber-500/10 border-amber-500/25 text-amber-800 dark:text-amber-200'
+            }`}
+          >
+            <div className="flex items-center gap-1.5 font-bold">
+              <BellRing className="w-4 h-4" /> اعلان تلگرام
+            </div>
+            <div className="mt-1.5 leading-5">
               {alerts?.enabled
                 ? `فعال — آستانه ${toPersianDigits(alerts.threshold)}، ارسال‌شده در این نشست: ${toPersianDigits(alerts.sentCount)}`
                 : alerts?.reason || 'وضعیت اعلان نامشخص است.'}
             </div>
           </div>
-          <div className="border-[2px] border-[#0a0a0a] bg-white p-2">
-            <div className="flex items-center gap-1 font-black"><Server className="w-3.5 h-3.5" /> ذخیره‌سازی</div>
-            <div className="mt-1">SQLite روی سرور (<span dir="ltr" className="font-mono">data/konklancer.db</span>) — نه فقط مرورگر.</div>
-            {stats && <div className="mt-1 font-mono text-[10px] text-[#555]" dir="ltr">updated: {stats.generatedAt.slice(0, 19)}</div>}
+
+          <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/50 p-3.5">
+            <div className="flex items-center gap-1.5 font-bold text-[var(--text-primary)]">
+              <Server className="w-4 h-4 text-indigo-500" /> ذخیره‌سازی
+            </div>
+            <div className="mt-1.5 text-[var(--text-secondary)]">
+              SQLite روی سرور (<span dir="ltr" className="font-mono">data/konklancer.db</span>) — نه فقط مرورگر.
+            </div>
+            {stats && (
+              <div className="mt-1 font-mono text-[10.5px] text-[var(--text-muted)]" dir="ltr">
+                updated: {stats.generatedAt.slice(0, 19)}
+              </div>
+            )}
           </div>
         </div>
       </BrutalCollapsible>
