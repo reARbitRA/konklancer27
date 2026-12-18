@@ -75,7 +75,13 @@ export function mergeFeedJobs(current: FreelanceJob[], incoming: FreelanceJob[],
   for (const vJob of readPermanentManualVault()) { permanentMap.set(vJob.id, enrichJob({ ...vJob, pinned: true })); }
   for (const job of current) {
     if (job.isManual || job.pinned || job.id.startsWith('custom-') || job.id.startsWith('manual-')) { permanentMap.set(job.id, enrichJob({ ...job, pinned: true })); continue; }
-    const isTouched = job.status !== 'new' || Boolean(job.aiAnalysis) || Boolean(job.proposal) || Boolean(job.generatedFiles) || Boolean(job.solutionCode);
+    const isTouched =
+      job.status !== 'new' ||
+      Boolean(job.aiAnalysis) ||
+      Boolean(job.architecturePlan) ||
+      Boolean(job.proposal) ||
+      Boolean(job.generatedFiles) ||
+      Boolean(job.solutionCode);
     if (isTouched) userTouchedMap.set(job.id, job);
   }
   if (permanentMap.size > 0) writePermanentManualVault([...permanentMap.values()]);
@@ -85,7 +91,7 @@ export function mergeFeedJobs(current: FreelanceJob[], incoming: FreelanceJob[],
     if (permanentMap.has(job.id)) continue;
     const prev = userTouchedMap.get(job.id);
     if (!prev) mergedIncoming.push(enrichJob(job));
-    else mergedIncoming.push(enrichJob({ ...job, status: prev.status, aiAnalysis: prev.aiAnalysis, proposal: prev.proposal, proposedPrice: prev.proposedPrice, generatedFiles: prev.generatedFiles, solutionCode: prev.solutionCode, executiveSummary: prev.executiveSummary, blueprintMode: prev.blueprintMode, repoUrl: prev.repoUrl, completedAt: prev.completedAt, priority: prev.priority ?? job.priority }));
+    else mergedIncoming.push(enrichJob({ ...job, status: prev.status, aiAnalysis: prev.aiAnalysis, architecturePlan: prev.architecturePlan, architecturePlanStatus: prev.architecturePlanStatus, proposal: prev.proposal, proposedPrice: prev.proposedPrice, generatedFiles: prev.generatedFiles, solutionCode: prev.solutionCode, executiveSummary: prev.executiveSummary, blueprintMode: prev.blueprintMode, repoUrl: prev.repoUrl, completedAt: prev.completedAt, priority: prev.priority ?? job.priority }));
   }
   const preservedOffFeed = [...userTouchedMap.values()].filter(j=> !incomingIds.has(j.id) && !permanentMap.has(j.id));
   const usedIds = new Set([...permanentMap.keys(), ...incomingIds, ...userTouchedMap.keys()]);

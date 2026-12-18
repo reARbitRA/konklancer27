@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FolderOpen,
   Download,
@@ -24,8 +24,10 @@ import {
   Save,
   CornerDownLeft,
   Terminal,
+  Compass,
+  Lock,
 } from 'lucide-react';
-import { DeliverableBlueprintMode, FreelanceJob } from '../types';
+import { ArchitecturePlan, DeliverableBlueprintMode, FreelanceJob } from '../types';
 import {
   BLUEPRINT_MODES,
   DeliveryProgressState,
@@ -34,6 +36,7 @@ import {
   generateEnterpriseDeliverablePackage,
   refineSingleDeliverableFile,
 } from '../services/deliveryEngine';
+import { assertPlanApprovedForGeneration } from '../services/architecturePlanner';
 import { runArbiterQualityGate } from '../services/arbiterEngine';
 import { createZipBlob } from '../utils/zipBuilder';
 import { safeCopyText } from '../utils/safeClipboard';
@@ -44,6 +47,7 @@ import { CodeEditor } from './workspace/CodeEditor';
 import { MarkdownView } from './workspace/MarkdownView';
 import { PromptDialog } from './workspace/PromptDialog';
 import { StudioRunnerPanel } from './workspace/StudioRunnerPanel';
+import { ArchitecturePlannerPanel } from './workspace/ArchitecturePlannerPanel';
 import { buildFileTree, isValidFilePath, renameFileKey, searchInFiles, LANGUAGE_LABEL, languageOf } from './workspace/fileTree';
 
 interface CodeWorkspaceProps {
@@ -96,6 +100,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const [editedPaths, setEditedPaths] = useState<Set<string>>(() => new Set());
   const [runnerOpen, setRunnerOpen] = useState(true);
   const [runnerBadge, setRunnerBadge] = useState<{ passed: boolean; summary: string } | null>(null);
+  const generateAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!job) return;
@@ -112,6 +117,9 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     setDeleteTarget(null);
     setNewFileFolder(null);
     setRunnerBadge(null);
+    return () => {
+      generateAbortRef.current?.abort();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.id]);
 
@@ -132,6 +140,19 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     onUpdateJobFiles?.(job.id, next);
   };
 
+  const savePlan = (nextPlan: ArchitecturePlan | undefined) => {
+    if (!job) return;
+    const updated: FreelanceJob = {
+      ...job,
+      architecturePlan: nextPlan,
+      architecturePlanStatus: nextPlan?.status,
+    };
+    onUpdateJob?.(updated);
+  };
+
+  const planApproved =
+    job?.architecturePlan?.status === 'approved' && Boolean(job?.architecturePlan?.approvedAt);
+
   if (!job) {
     return (
       <div className="max-w-[780px] mx-auto kl-panel p-10 text-center">
@@ -140,20 +161,34 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
         </div>
         <h2 className="text-[17px] font-bold text-[var(--text-primary)]">استودیو معماری و پکیج تحویل</h2>
         <p className="text-[12.5px] text-[var(--text-muted)] mt-2 leading-6 max-w-[560px] mx-auto">
-          یک پروژه از رادار شکار انتخاب کنید تا موتور ۳ مرحله‌ای معماری، مستندات فنی و فایل‌های تحویلی آماده انتشار را در این محیط یکپارچه بسازد.
+          یک پروژه از رادار شکار انتخاب کنید تا ابتدا طرح معماری آن طراحی و تأیید شود و سپس فایل‌های تحویلی در این محیط تولید شوند.
         </p>
       </div>
     );
   }
 
   const handleGenerate = async () => {
+    try {
+      assertPlanApprovedForGeneration(job.architecturePlan);
+    } catch (gateErr: any) {
+      setErrorMessage(gateErr?.message || 'ابتدا طرح معماری را بررسی و تأیید کنید.');
+      return;
+    }
+
+    generateAbortRef.current?.abort();
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
+
     setIsGenerating(true);
     setErrorMessage(null);
-    setProgress({ stage: 1, totalStages: 3, label: 'آماده‌سازی موتور ۳ مرحله‌ای...' });
+    setProgress({ stage: 1, totalStages: 3, label: 'آماده‌سازی تولید کد بر اساس طرح معماری تأییدشده...' });
     try {
       const result = await generateEnterpriseDeliverablePackage(job, {
         mode,
         customBrief: architectBrief,
+        plan: job.architecturePlan,
+        requireApprovedPlan: true,
+        signal: controller.signal,
         onProgress: (p) => setProgress(p),
         partialFilesCallback: (pf) => {
           const keys = Object.keys(pf);
@@ -178,6 +213,9 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
       setErrorMessage(err?.message || 'خطا در تولید پکیج');
       setProgress(null);
     } finally {
+      if (generateAbortRef.current === controller) {
+        generateAbortRef.current = null;
+      }
       setIsGenerating(false);
     }
   };
@@ -349,6 +387,21 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
   return (
     <div className="space-y-4 max-w-[1700px] mx-auto">
+      {/* Phase 1: Architecture Planner & Explicit Approval Gate */}
+      <BrutalCollapsible
+        title="طراح معماری پروژه و دروازه تأیید مالک"
+        icon={Compass}
+        defaultOpen={fileNames.length === 0 || !planApproved}
+        storageKey="studio-planner"
+      >
+        <ArchitecturePlannerPanel
+          job={job}
+          onSavePlan={savePlan}
+          aiAvailable={aiAvailable}
+          onOpenSettings={onOpenSettings}
+        />
+      </BrutalCollapsible>
+
       {/* Top Studio Configuration */}
       <BrutalCollapsible title={`استودیو: ${job.title.slice(0, 60)}`} icon={Layers} defaultOpen={true} storageKey="studio-top">
         <div className="space-y-4">
@@ -358,16 +411,24 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 {job.platform} · {job.category}
               </span>
               <span className="kl-badge font-mono tabular-nums">{job.budgetFormatted}</span>
+              {!planApproved && (
+                <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/30 flex items-center gap-1">
+                  <Lock className="w-3 h-3" />
+                  تولید کد نیازمند تأیید طرح معماری است
+                </span>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleGenerate}
-                disabled={isGenerating || isAuditing}
+                disabled={isGenerating || isAuditing || !planApproved}
+                title={planApproved ? 'تولید پکیج بر اساس طرح تأییدشده' : 'ابتدا طرح معماری را بسازید و تأیید کنید'}
+                data-testid="studio-generate-btn"
                 className="kl-btn kl-btn--primary kl-btn--sm"
               >
-                {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : planApproved ? <Sparkles className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 <span>{isGenerating ? 'در حال تولید ۳ مرحله‌ای...' : fileNames.length > 0 ? 'بازتولید کامل (۳ فاز)' : 'تولید معماری و فایل‌ها'}</span>
               </button>
 

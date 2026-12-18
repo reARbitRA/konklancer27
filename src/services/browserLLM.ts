@@ -108,16 +108,36 @@ export function isStandaloneClientMode(): boolean {
   return Boolean((window as any).__KONKLANCER_STANDALONE__);
 }
 
-/** Direct browser-to-provider request with timeout protection. */
+/** Direct browser-to-provider request with timeout & optional caller cancellation protection. */
 async function smartFetchLLM(
   url: string,
   init: { method?: string; headers?: Record<string, string>; body?: string },
   timeoutMs = 45_000,
+  callerSignal?: AbortSignal,
 ): Promise<Response> {
-  const signal =
+  if (callerSignal?.aborted) {
+    throw callerSignal.reason instanceof Error
+      ? callerSignal.reason
+      : new DOMException('درخواست لغو شد.', 'AbortError');
+  }
+
+  const timeoutSignal =
     typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
       ? AbortSignal.timeout(timeoutMs)
       : undefined;
+
+  let signal: AbortSignal | undefined = timeoutSignal || callerSignal;
+  if (timeoutSignal && callerSignal) {
+    if (typeof (AbortSignal as any).any === 'function') {
+      signal = (AbortSignal as any).any([timeoutSignal, callerSignal]);
+    } else {
+      const controller = new AbortController();
+      const abortFrom = (src: AbortSignal) => controller.abort(src.reason);
+      timeoutSignal.addEventListener('abort', () => abortFrom(timeoutSignal), { once: true });
+      callerSignal.addEventListener('abort', () => abortFrom(callerSignal), { once: true });
+      signal = controller.signal;
+    }
+  }
 
   return fetch(url, {
     method: init.method || 'GET',
@@ -263,6 +283,8 @@ async function executeSingleKeyCall(
     json?: boolean;
     maxTokens?: number;
     temperature?: number;
+    signal?: AbortSignal;
+    disableFallback?: boolean;
   },
 ): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
   const maxTokens = opts.maxTokens ?? 4096;
@@ -271,9 +293,9 @@ async function executeSingleKeyCall(
   if (cfg.provider === 'gemini') {
     const geminiBase = normalizeEndpointBaseClient(cfg.endpoint) || PROVIDER_DEFAULTS.gemini.endpoint;
     const primaryModel = normalizeGeminiClientModel(cfg.model);
-    const geminiCandidates = Array.from(
-      new Set([primaryModel, 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']),
-    );
+    const geminiCandidates = opts.disableFallback
+      ? [primaryModel]
+      : Array.from(new Set([primaryModel, 'gemini-4-hydrogen', 'gemini-3.5-flash-lite']));
 
     let lastGeminiErr: Error | null = null;
     for (let i = 0; i < geminiCandidates.length; i++) {
@@ -287,6 +309,7 @@ async function executeSingleKeyCall(
           contents: [{ role: 'user', parts: [{ text: opts.prompt }] }],
           generationConfig: {
             maxOutputTokens: Math.max(maxTokens, 512),
+            ...(opts.temperature !== undefined ? { temperature } : {}),
             ...(useJsonMime ? { responseMimeType: 'application/json' } : {}),
           },
         };
@@ -296,11 +319,16 @@ async function executeSingleKeyCall(
 
         let res: Response;
         try {
-          res = await smartFetchLLM(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          });
+          res = await smartFetchLLM(
+            url,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body),
+            },
+            45_000,
+            opts.signal,
+          );
         } catch (err) {
           throw err instanceof Error ? err : new Error(String(err));
         }
@@ -326,7 +354,10 @@ async function executeSingleKeyCall(
         }
 
         const data: any = await res.json();
-        const parts: any[] = data?.candidates?.[0]?.content?.parts || [];
+        const candidate = data?.candidates?.[0];
+        const blockReason = data?.promptFeedback?.blockReason;
+        const finishReason = candidate?.finishReason;
+        const parts: any[] = candidate?.content?.parts || [];
         const text = parts
           .filter((p) => typeof p?.text === 'string' && !p?.thought)
           .map((p) => p.text)
@@ -334,9 +365,14 @@ async function executeSingleKeyCall(
           .trim();
 
         if (!text) {
-          const err = new Error('پاسخ متنی از مدل Gemini دریافت نشد.');
+          const reasonMsg = blockReason
+            ? `پاسخ توسط فیلتر ایمنی Gemini مسدود شد (${blockReason}).`
+            : finishReason === 'SAFETY' || finishReason === 'RECITATION'
+              ? `پاسخ متنی توسط مدل Gemini متوقف شد (${finishReason}).`
+              : 'پاسخ متنی از مدل Gemini دریافت نشد.';
+          const err = new Error(reasonMsg);
           lastGeminiErr = err;
-          if (!isLast) break;
+          if (!isLast && !blockReason) break;
           throw err;
         }
         return { text, model: cleanModel, provider: 'gemini', keyLabel: cfg.label };
@@ -369,18 +405,20 @@ async function executeSingleKeyCall(
   });
 
   const modelCandidates =
-    cfg.provider === 'openrouter' && (cfg.model.endsWith(':free') || cfg.model === 'openrouter/free')
-      ? Array.from(
-          new Set([
-            cfg.model,
-            'openrouter/free',
-            'meta-llama/llama-3.3-70b-instruct:free',
-            'deepseek/deepseek-r1:free',
-            'deepseek/deepseek-chat:free',
-            'qwen/qwen3-coder:free',
-          ]),
-        )
-      : [cfg.model];
+    opts.disableFallback
+      ? [cfg.model]
+      : cfg.provider === 'openrouter' && (cfg.model.endsWith(':free') || cfg.model === 'openrouter/free')
+        ? Array.from(
+            new Set([
+              cfg.model,
+              'openrouter/free',
+              'meta-llama/llama-3.3-70b-instruct:free',
+              'deepseek/deepseek-r1:free',
+              'deepseek/deepseek-chat:free',
+              'qwen/qwen3-coder:free',
+            ]),
+          )
+        : [cfg.model];
 
   let lastErr: Error | null = null;
 
@@ -396,18 +434,26 @@ async function executeSingleKeyCall(
     for (let attempt = 0; attempt < 2; attempt++) {
       let res: Response;
       try {
-        res = await smartFetchLLM(`${base}/chat/completions`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            model: candidateModel,
-            messages,
-            max_tokens: effectiveMaxTokens,
-            temperature,
-            ...(sendResponseFormat ? { response_format: { type: 'json_object' } } : {}),
-          }),
-        });
+        res = await smartFetchLLM(
+          `${base}/chat/completions`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              model: candidateModel,
+              messages,
+              max_tokens: effectiveMaxTokens,
+              temperature,
+              ...(sendResponseFormat ? { response_format: { type: 'json_object' } } : {}),
+            }),
+          },
+          45_000,
+          opts.signal,
+        );
       } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') {
+          throw err;
+        }
         if (isNetworkFailure(err)) {
           throw err instanceof Error ? err : new Error(String(err));
         }
@@ -481,10 +527,12 @@ async function callServerAIFallback(opts: {
   json?: boolean;
   maxTokens?: number;
   temperature?: number;
+  signal?: AbortSignal;
 }): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
   const res = await apiFetch('/api/ai/run', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: opts.signal,
     body: JSON.stringify({
       prompt: opts.prompt,
       systemPrompt: opts.systemPrompt,
@@ -515,10 +563,20 @@ export async function callBrowserLLM(opts: {
   maxTokens?: number;
   temperature?: number;
   overrideConfig?: Partial<ActiveCustomLLM>;
+  signal?: AbortSignal;
+  disableFallback?: boolean;
 }): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
-  const candidates = getOrderedVaultCandidates(opts.overrideConfig)
-    .map((candidate) => resolveClientLLMConfig(candidate))
-    .filter((candidate): candidate is ActiveCustomLLM => Boolean(candidate));
+  if (opts.signal?.aborted) {
+    throw opts.signal.reason instanceof Error
+      ? opts.signal.reason
+      : new DOMException('درخواست لغو شد.', 'AbortError');
+  }
+
+  const candidates = opts.disableFallback && opts.overrideConfig
+    ? [resolveClientLLMConfig(opts.overrideConfig)].filter((candidate): candidate is ActiveCustomLLM => Boolean(candidate))
+    : getOrderedVaultCandidates(opts.overrideConfig)
+        .map((candidate) => resolveClientLLMConfig(candidate))
+        .filter((candidate): candidate is ActiveCustomLLM => Boolean(candidate));
 
   if (candidates.length === 0) {
     if (!opts.overrideConfig && !isStandaloneClientMode() && typeof window !== 'undefined') {
@@ -529,12 +587,18 @@ export async function callBrowserLLM(opts: {
 
   let lastError: Error | null = null;
   for (let index = 0; index < candidates.length; index += 1) {
+    if (opts.signal?.aborted) {
+      throw opts.signal.reason instanceof Error
+        ? opts.signal.reason
+        : new DOMException('درخواست لغو شد.', 'AbortError');
+    }
     const config = candidates[index];
     try {
       const result = await executeSingleKeyCall(config, opts);
       if (index > 0 && config.id && !opts.overrideConfig) switchActiveKeyOrModel(config.id);
       return result;
     } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') throw error;
       lastError = error instanceof Error ? error : new Error(String(error));
     }
   }

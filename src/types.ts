@@ -64,7 +64,171 @@ export interface FreelanceJob {
   solutionCode?: Record<string, string>;
   executiveSummary?: string;
   blueprintMode?: DeliverableBlueprintMode;
+  architecturePlan?: ArchitecturePlan;
+  architecturePlanStatus?: ArchitecturePlanStatus;
   repoUrl?: string;
+}
+
+export type ArchitecturePlanStatus = 'draft' | 'needs-answers' | 'ready-for-review' | 'approved';
+
+export interface ArchitecturePlanUser {
+  role: string;
+  description: string;
+}
+
+export interface ArchitectureRequirement {
+  id: string;
+  text: string;
+  priority: 'must' | 'should' | 'could';
+  acceptance: string[];
+}
+
+export interface ArchitectureNonFunctionalRequirement {
+  id: string;
+  category: string;
+  text: string;
+  source: 'stated' | 'assumption';
+}
+
+export interface ArchitectureConstraints {
+  platform: string[];
+  budget: string;
+  schedule: string;
+  deployment: string[];
+  other: string[];
+}
+
+export interface ArchitectureDataEntity {
+  name: string;
+  fields: string[];
+  sensitivity: 'public' | 'internal' | 'sensitive' | 'unknown';
+}
+
+export interface ArchitectureRolePermission {
+  role: string;
+  permissions: string[];
+}
+
+export interface ArchitectureDataAndSecurity {
+  entities: ArchitectureDataEntity[];
+  rolesAndPermissions: ArchitectureRolePermission[];
+  securityNotes: string[];
+}
+
+export interface ArchitectureAssumption {
+  id: string;
+  text: string;
+  impact: string;
+}
+
+export interface ArchitectureQuestion {
+  id: string;
+  question: string;
+  whyItMatters: string;
+  answer?: string;
+}
+
+export interface ArchitectureTechChoice {
+  layer: string;
+  choice: string;
+  purpose: string;
+  rationale: string;
+  alternatives: string[];
+  tradeoffs: string;
+  versionConfidence: string;
+}
+
+export interface ArchitectureOptionEvaluation {
+  fit: string;
+  implementationEffort: string;
+  maintainability: string;
+  operationalBurden: string;
+  security: string;
+  cost: string;
+  migrationRisk: string;
+}
+
+export interface ArchitectureOption {
+  id: string;
+  title: string;
+  summary: string;
+  evaluation: ArchitectureOptionEvaluation;
+  pros: string[];
+  cons: string[];
+  techStack: ArchitectureTechChoice[];
+}
+
+export interface ArchitectureModuleBoundary {
+  name: string;
+  responsibility: string;
+  dependsOn: string[];
+}
+
+export interface ArchitectureKeyInterface {
+  name: string;
+  kind: 'api' | 'type' | 'event' | 'cli' | 'ui' | 'other';
+  contract: string;
+}
+
+export interface ArchitectureDesignDetails {
+  moduleBoundaries: ArchitectureModuleBoundary[];
+  keyInterfaces: ArchitectureKeyInterface[];
+  deploymentApproach: string;
+  testingStrategy: string;
+}
+
+export interface ArchitectureDecision {
+  id: string;
+  decision: string;
+  rationale: string;
+  alternatives: string[];
+  consequences: string[];
+}
+
+export interface ArchitectureRisk {
+  id: string;
+  risk: string;
+  severity: 'low' | 'medium' | 'high';
+  mitigation: string;
+}
+
+export interface ArchitectureRoadmapStage {
+  id: string;
+  goal: string;
+  deliverables: string[];
+  dependencies: string[];
+  acceptanceChecks: string[];
+}
+
+export interface ArchitecturePlan {
+  schemaVersion: number;
+  status: ArchitecturePlanStatus;
+  isTrivialProject: boolean;
+  projectGoal: string;
+  projectUnderstanding: string;
+  users: ArchitecturePlanUser[];
+  userJourneys: string[];
+  functionalRequirements: ArchitectureRequirement[];
+  nonGoals: string[];
+  constraints: ArchitectureConstraints;
+  dataAndSecurity: ArchitectureDataAndSecurity;
+  nonFunctionalRequirements: ArchitectureNonFunctionalRequirement[];
+  assumptions: ArchitectureAssumption[];
+  openQuestions: ArchitectureQuestion[];
+  options: ArchitectureOption[];
+  recommendedOptionId: string;
+  recommendationRationale: string;
+  tradeOffsSummary: string;
+  architectureDesign: ArchitectureDesignDetails;
+  decisions: ArchitectureDecision[];
+  risks: ArchitectureRisk[];
+  roadmap: ArchitectureRoadmapStage[];
+  ownerNotes?: string;
+  editedByOwner?: boolean;
+  modelUsed?: string;
+  providerUsed?: string;
+  generatedAt: string;
+  approvedAt?: string;
 }
 
 export interface AIAnalysisRiskItem {

@@ -1,9 +1,9 @@
 # SPEC-010 — Generated Artifact Quality and Evidence-Based Verification
 
 - **Status:** DRAFT
-- **Version:** 0.1.0
+- **Version:** 0.2.0
 - **Owner direction:** Prioritize the quality, correctness, and reviewability of architectures and deliverables generated for freelance projects. Defer subscription billing, multi-user production readiness, and general rate-limit work.
-- **Scope:** `src/services/deliveryEngine.ts`, `src/services/arbiterEngine.ts`, `server/sandboxRunner.ts`, `src/components/CodeWorkspace.tsx`, `src/components/workspace/StudioRunnerPanel.tsx`, their tests, and relevant documentation/UI copy. The expanded personal-use Build Studio roadmap and sequential Google AI Studio prompts are documented in [`docs/GEMINI-BUILD-STUDIO-ROADMAP.md`](../docs/GEMINI-BUILD-STUDIO-ROADMAP.md).
+- **Scope:** `src/types.ts`, `src/services/architecturePlanner.ts`, `src/services/deliveryEngine.ts`, `src/services/arbiterEngine.ts`, `src/services/browserLLM.ts`, `server/sandboxRunner.ts`, `src/components/CodeWorkspace.tsx`, `src/components/workspace/ArchitecturePlannerPanel.tsx`, `src/components/workspace/StudioRunnerPanel.tsx`, `server/architecturePlanner.test.ts`, and relevant documentation/UI copy. The expanded personal-use Build Studio roadmap and sequential Google AI Studio prompts are documented in [`docs/GEMINI-BUILD-STUDIO-ROADMAP.md`](../docs/GEMINI-BUILD-STUDIO-ROADMAP.md).
 
 ## 1. Problem
 
@@ -29,11 +29,11 @@ Konklancer generates an architecture proposal, technical specification, and mult
 
 ## 4. Requirements
 
-### R1 — Requirements and traceability
-For each generation run, retain a structured project brief containing the normalized user requirements, assumptions, out-of-scope items, acceptance criteria, and unresolved questions. Architecture decisions and generated files should map to these requirements where practical. Missing critical information must be surfaced as an assumption or clarification, not silently invented.
+### R1 — Structured Architecture Plan, requirements, and traceability
+Before generating code in Build Studio, produce a schema-versioned, runtime-validated `ArchitecturePlan` derived from the actual brief: project goal, users and journeys, functional requirements, explicit non-goals, stated constraints, data/entities/roles/sensitivity, non-functional requirements (strictly distinguished as stated vs. explicit assumptions), assumptions, and targeted clarifying questions where missing facts could materially alter the architecture. For non-trivial projects, compare at least two genuinely viable architecture options across fit, effort, maintainability, operational burden, security, cost, and migration risk, then recommend one with rationale, technology justifications, module boundaries, key interfaces/data model, deployment approach, testing strategy, risks, and staged roadmap. Keep unsupported versions, prices, or SLAs explicitly unknown.
 
-### R2 — Stage continuity
-Pass an explicit, bounded, structured summary between architecture, technical-specification, and implementation stages. Preserve key decisions and constraints without relying only on arbitrary text truncation. Detect and report when a required stage or artifact is absent or malformed.
+### R2 — Plan editing, explicit approval gate, and stage continuity
+Allow the owner to review, edit, answer clarifying questions on, and explicitly approve the `ArchitecturePlan` in the UI, persisting edits with the job/project record. Any owner edit after approval must clear prior approval and require re-approval. Code generation must block execution when given an unapproved plan, and once approved must pass a structured, bounded decision summary (`buildApprovedPlanGenerationContext`)—not arbitrary character slicing—into technical-specification and implementation stages, reporting absent or malformed stage artifacts cleanly.
 
 ### R3 — Artifact integrity
 Validate extracted paths, duplicate paths, empty/invalid artifacts, required project manifests, and file-to-file references before presenting a package as complete. If extraction fails, clearly label the response as a text fallback rather than a multi-file implementation.
@@ -55,6 +55,9 @@ Add tests for stage-output parsing, malformed/missing artifacts, path validation
 
 ## 5. Acceptance Criteria
 
+- An unapproved `ArchitecturePlan` cannot be used to trigger Build Studio code generation; owner edits persist across reloads and invalidate stale approval.
+- A non-trivial brief produces at least two genuinely viable options, explicit assumptions/questions for incomplete briefs, and validated structured fields without fabricated versions or guarantees.
+- Malformed or incomplete planner output fails validation explicitly rather than passing silent mock defaults into generation.
 - A generation result with no discovered test files is explicitly shown as “tests not present/skipped,” never “tests passed.”
 - Syntax checks, tests, and builds are reported independently and with their command/result where available.
 - An LLM-only audit cannot produce a certified/production-ready status without the deterministic checks required by the selected project type.

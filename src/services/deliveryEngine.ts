@@ -1,10 +1,20 @@
-import { DeliverableBlueprintMode, FreelanceJob } from '../types';
+import { ArchitecturePlan, DeliverableBlueprintMode, FreelanceJob } from '../types';
+import { ActiveCustomLLM } from '../utils/customLLMClient';
 import { callBrowserLLM } from './browserLLM';
+import {
+  ApprovedPlanGenerationHandoff,
+  ArchitecturePlannerError,
+  assertPlanApprovedForGeneration,
+  buildApprovedPlanGenerationContext,
+  renderArchitecturePlanMarkdown,
+} from './architecturePlanner';
 import {
   extractArtifactOrJsonFilesShared,
   stripReasoningBlocks,
   unwrapRefinedFileContent,
 } from '../../shared/artifactExtractor';
+
+export { ArchitecturePlannerError };
 
 export interface BlueprintModeOption {
   id: Exclude<DeliverableBlueprintMode, 'auto'>;
@@ -13,8 +23,8 @@ export interface BlueprintModeOption {
 }
 
 /**
- * استخراج قدرتمند چندفایله به سبک Claude Code و Artifacts رسمی Anthropic
- * پشتیبانی از هر دو فرمت:
+ * استخراج قدرتمند چندفایله از بلوک‌های استاندارد فایل، فنس‌کد نام‌دار و JSON
+ * پشتیبانی از:
  * ۱. بلوک‌های استاندارد فایل: ### FILE: filename.ext یا <artifact file="...">
  * ۲. فنس‌کد مستقیم: ```lang:filename.ext
  * ۳. فرمت شیء JSON سنتی: { "files": { "filename": "content" } }
@@ -123,13 +133,17 @@ const MODE_ARCHITECT_INSTRUCTIONS: Record<Exclude<DeliverableBlueprintMode, 'aut
 };
 
 /**
- * موتور ۳ مرحله‌ای «شاه‌ماهی اپ» برای تولید بسته تحویل فوق‌حرفه‌ای، عمیق و کامل کارفرما
+ * موتور ۳ مرحله‌ای تولید بسته تحویل مهندسی بر اساس طرح معماری تأییدشده توسط مالک
  */
 export async function generateEnterpriseDeliverablePackage(
   job: FreelanceJob,
   options?: {
     mode?: DeliverableBlueprintMode;
     customBrief?: string;
+    plan?: ArchitecturePlan | null;
+    requireApprovedPlan?: boolean;
+    signal?: AbortSignal;
+    overrideConfig?: Partial<ActiveCustomLLM>;
     onProgress?: (state: DeliveryProgressState) => void;
     partialFilesCallback?: (files: Record<string, string>) => void;
   },
@@ -137,7 +151,23 @@ export async function generateEnterpriseDeliverablePackage(
   files: Record<string, string>;
   resolvedMode: Exclude<DeliverableBlueprintMode, 'auto'>;
   model: string;
+  approvedPlan?: ArchitecturePlan;
+  planHandoff?: ApprovedPlanGenerationHandoff;
 }> {
+  const planCandidate = options?.plan !== undefined ? options.plan : job.architecturePlan;
+  const enforceApproval = options?.requireApprovedPlan ?? true;
+
+  let approvedPlan: ArchitecturePlan | undefined;
+  let planHandoff: ApprovedPlanGenerationHandoff | undefined;
+  let structuredPlanBlock = '';
+
+  if (enforceApproval || planCandidate) {
+    approvedPlan = assertPlanApprovedForGeneration(planCandidate);
+    const built = buildApprovedPlanGenerationContext(approvedPlan);
+    planHandoff = built.record;
+    structuredPlanBlock = built.formattedPromptBlock;
+  }
+
   const resolvedMode =
     options?.mode && options.mode !== 'auto' ? options.mode : detectOptimalBlueprintMode(job);
   const modeSpec = MODE_ARCHITECT_INSTRUCTIONS[resolvedMode];
@@ -146,45 +176,55 @@ export async function generateEnterpriseDeliverablePackage(
     : '';
 
   const files: Record<string, string> = {};
+  if (approvedPlan) {
+    files['00-Architecture-Plan.md'] = renderArchitecturePlanMarkdown(approvedPlan);
+    options?.partialFilesCallback?.({ ...files });
+  }
+
   let activeModel = '';
 
   const analysisContext = job.aiAnalysis
     ? `\nتحلیل هوشمند ثبت‌شده قبلی:\n- معماری پیشنهادی: ${job.aiAnalysis.recommendedArchitecture || 'تعیین توسط معمار'}\n- پشته فنی اولیه: ${job.aiAnalysis.technicalStack.join(', ')}\n- ریسک‌های شناسایی‌شده: ${(job.aiAnalysis.hiddenRisks || []).map((r) => `${r.risk} (${r.mitigation})`).join(' | ') || 'ندارد'}\n`
     : '';
 
-  // ==================== STAGE 1: ARCHITECTURE DECISION RECORD (ADR) + OPTIMAL STACK + ROADMAP ====================
+  const approvedPlanDirective = structuredPlanBlock
+    ? `\nطرح معماری تأییدشده توسط مالک (مرجع قطعی و بدون حذف — تمام تصمیم‌ها، محدودیت‌ها، گزینه منتخب، پشته فناوری، غیرهدف‌ها و مرز ماژول‌ها عیناً ملاک عمل هستند):\n\`\`\`json\n${structuredPlanBlock}\n\`\`\`\n`
+    : '';
+
+  // ==================== STAGE 1: EXECUTIVE SUMMARY & ARCHITECTURE ALIGNMENT ====================
   options?.onProgress?.({
     stage: 1,
     totalStages: 3,
-    label: 'مرحله ۱ از ۳: انتخاب بهینه‌ترین زبان، کتابخانه‌ها و طراحی معماری مرجع پروژه...',
+    label: 'مرحله ۱ از ۳: تدوین خلاصه اجرایی و نقشه راه هم‌راستا با طرح معماری تأییدشده...',
   });
 
   const stage1Prompt = `شما معمار ارشد سیستم‌های نرم‌افزاری (Principal Systems Architect) هستید.
-پیش از نوشتن حتی یک خط کد، باید بهترین معماری مهندسی ممکن را متناسب با ذات همین پروژه طراحی کنید.
+با تکیه مستقیم بر طرح معماری تأییدشده توسط مالک، سند اجرایی و نقشه تحویل این پروژه را بنویسید و از هیچ بخش از تصمیم‌های تأییدشده انحراف نداشته باشید.
 
 مشخصات پروژه کارفرما:
 - عنوان پروژه: ${job.title}
 - پلتفرم: ${job.platform} | دسته‌بندی: ${job.category} | بودجه اعلامی: ${job.budgetFormatted}
 - شرح کامل کارفرما:
 ${job.description}
-${analysisContext}${extraNotes}
+${approvedPlanDirective}${analysisContext}${extraNotes}
 
-یک سند معماری دقیق و حرفه‌ای با عنوان «پیش‌طرح فنی، انتخاب پشته و نقشه راه معماری پروژه» به زبان فارسی مهندسی بنویسید.
+یک سند دقیق و حرفه‌ای با عنوان «خلاصه اجرایی، تصمیم معماری منتخب و نقشه تحویل پروژه» به زبان فارسی مهندسی بنویسید.
 ساختار الزامی این سند Markdown:
-1. **درک دقیق مسأله و هدف کلیدی کسب‌وکار کارفرما** (بدون هیچ جمله کلیشه‌ای؛ مستقیماً روی نیاز واقعی پروژه)
-2. **تصمیم‌گیری معماری و انتخاب بهینه‌ترین پشته فناوری (ADR & Optimal Tech Stack)**:
-   - بهترین زبان برنامه‌نویسی و نسخه دقیق (مثلاً Python 3.11+ یا TypeScript/Node 22 یا HTML5+Tailwind+ES2023 برای پروژه‌های وب) و **دلیل مهندسی انتخاب آن**
-   - مدرن‌ترین و پایدارترین کتابخانه‌ها و الگوهای طراحی (Clean Architecture / Repository / Strategy / Async Pipeline) متناسب با مقیاس پروژه
-   - ساختار پوشه‌ها و فایل‌های پروژه (File Tree دقیق و ماژولار)
-3. **۳ ریسک/چالش فنی پنهان در این پروژه و راه‌حل مهندسی دقیق برای هر کدام**
-4. **جدول دقیق اقلام قابل تحویل (Deliverables) و قراردادهای ورودی/خروجی + استراتژی تست خودکار (Offline-Runnable Tests)**
+1. **درک مسأله، هدف پروژه و مرز محدوده (Goals & Non-Goals)** منطبق با طرح تأییدشده
+2. **گزینه معماری منتخب و پشته فناوری مصوب (Selected Option & Stack)**:
+   - دلایل انتخاب، توازن‌ها، کتابخانه‌های مصوب و سطح قطعیت نسخه‌ها (بدون جعل اطلاعات تأییدنشده)
+   - ساختار پوشه‌ها و مرز ماژول‌ها (File Tree & Module Boundaries)
+3. **ریسک‌های مصوب و راهبرد کاهش ریسک + فرض‌های فعال و پاسخ‌های ثبت‌شده مالک**
+4. **نقشه راه مرحله‌ای، اقلام قابل تحویل (Deliverables) و راهبرد تست خودکار (Offline-Runnable Tests)**
 
 متن را مستقیم با فرمت Markdown تمیز، خوش‌فرم و کامل بنویسید (بدون بلاک JSON).`;
 
   const res1 = await callBrowserLLM({
     prompt: stage1Prompt,
     maxTokens: 3200,
-    temperature: 0.3,
+    temperature: 0.25,
+    signal: options?.signal,
+    overrideConfig: options?.overrideConfig,
   });
   activeModel = res1.model;
   const stage1Doc = stripReasoningBlocks(res1.text);
@@ -195,29 +235,31 @@ ${analysisContext}${extraNotes}
   options?.onProgress?.({
     stage: 2,
     totalStages: 3,
-    label: 'مرحله ۲ از ۳: تدوین «مستند جامع معماری، قراردادهای داده، دیاگرام جریان و ماتریس QA»...',
+    label: 'مرحله ۲ از ۳: تدوین «مستند جامع مشخصات فنی، قراردادهای داده، دیاگرام جریان و ماتریس QA»...',
   });
 
-  const stage2Prompt = `بر اساس پروژه زیر و سند معماری مرحله اول، اکنون **مستند جامع مهندسی (Master Technical Specification & Deep Engineering Guide)** را با بالاترین استاندارد طراحی سیستم بنویسید.
+  const stage2Prompt = `بر اساس پروژه زیر و طرح معماری تأییدشده مالک، اکنون **مستند جامع مهندسی (Master Technical Specification & Deep Engineering Guide)** را با بالاترین استاندارد طراحی سیستم بنویسید.
 
 عنوان پروژه: ${job.title}
 شرح کارفرما: ${job.description}
-${extraNotes}
+${approvedPlanDirective}${extraNotes}
 راهنمای تخصصی این نوع پروژه:
 ${modeSpec}
 
-سند معماری و پشته برگزیده مرحله اول جهت هم‌راستایی ۱۰۰٪:
-${stage1Doc.slice(0, 2200)}
+خلاصه اجرایی مرحله اول:
+${stage1Doc}
 
 الزامات سخت‌گیرانه کیفیت:
-- این مستند باید به قدری دقیق و قابل اتکا باشد که مهندسان بتوانند مستقیماً از روی آن کد بدون باگ تولید کنند.
+- باید ۱۰۰٪ به \`selectedOption\`, \`functionalRequirements\`, \`nonGoals\`, \`constraints\`, \`moduleBoundaries\` و \`keyInterfaces\` در طرح تأییدشده پایبند باشید و هیچ سرویس یا دیتابیس تأییدنشده‌ای اضافه نکنید.
 - حتماً شامل **دیاگرام معماری / جریان کار با کد Mermaid معتبر** (\`\`\`mermaid ... \`\`\`)، **جداول کامل Markdown**، **قراردادهای دقیق داده‌ها (Schemas / Interfaces / Types)**، **شرح ماژول‌به‌ماژول تمام فایل‌ها**، **مدیریت خطاها و موارد مرزی (Edge Cases)**، و **ماتریس سناریوهای تست (QA Acceptance Checklist)** باشد.
 - هیچ بخشی را خلاصه یا با عبارت «الی آخر / ...» رها نکنید. مستقیماً متن کامل Markdown را تولید کنید.`;
 
   const res2 = await callBrowserLLM({
     prompt: stage2Prompt,
     maxTokens: 5500,
-    temperature: 0.25,
+    temperature: 0.22,
+    signal: options?.signal,
+    overrideConfig: options?.overrideConfig,
   });
   activeModel = res2.model;
   const stage2Doc = stripReasoningBlocks(res2.text);
@@ -228,13 +270,12 @@ ${stage1Doc.slice(0, 2200)}
   options?.onProgress?.({
     stage: 3,
     totalStages: 3,
-    label: 'مرحله ۳ از ۳: تولید سورس‌کد مدرن و بدون باگ مطابق معماری + تست خودکار قابل اجرا + راهنمای تحویل...',
+    label: 'مرحله ۳ از ۳: تولید سورس‌کد مدرن و بدون باگ مطابق طرح تأییدشده + تست خودکار + راهنمای تحویل...',
   });
 
   const stage3Prompt = `<role_and_authority>
-You are an Elite Staff Principal Systems Architect and Lead Production Engineer.
-Your code is clean, modern, strongly typed, modular, defensive, and indistinguishable from top 1% senior engineering staff.
-You strictly implement the approved architecture from Stage 1 & Stage 2 using the best-suited language, idiomatic libraries, and zero bugs.
+You are a Staff Principal Systems Architect and Lead Production Engineer.
+Your code is clean, modern, strongly typed, modular, defensive, and adheres strictly to the owner-approved Architecture Plan.
 </role_and_authority>
 
 <task_context>
@@ -243,21 +284,18 @@ You strictly implement the approved architecture from Stage 1 & Stage 2 using th
 شرح کارفرما:
 ${job.description}
 نوع بسته تحویلی: ${resolvedMode}
-${analysisContext}${extraNotes}
-
-سند معماری و پشته فناوری تصویب‌شده در مرحله اول:
-${stage1Doc.slice(0, 1800)}
+${approvedPlanDirective}${analysisContext}${extraNotes}
 
 مستند فنی مرحله دوم:
-${stage2Doc.slice(0, 2200)}
+${stage2Doc}
 </task_context>
 
 <production_execution_mandates>
 ۱. تفکر معماری پیش از کدنویسی (<thinking>):
-ابتدا در <thinking> مطمئن شوید ساختار پوشه‌ها، ایمپورت‌های بین‌فایلی، نوع داده‌ها و خطاگیری بین همه فایل‌ها کاملاً سازگار و بدون باگ سینتکسی یا رانتایم است.
+ابتدا در <thinking> مطمئن شوید ساختار پوشه‌ها، ایمپورت‌های بین‌فایلی، نوع داده‌ها و خطاگیری بین همه فایل‌ها کاملاً با گزینه منتخب (\`selectedOption\`) و قراردادهای \`keyInterfaces\` در طرح تأییدشده سازگار است.
 
-۲. تطابق کامل با معماری برگزیده و انتخاب بهینه‌ترین ابزارها:
-- دقیقاً از بهترین زبان و الگوهای مهندسی انتخاب‌شده در مرحله ۱ استفاده کنید (مثلاً Type Hints + Dataclasses/Pydantic در پایتون، ESM/TypeScript تمیز در Node.js، یا HTML5/CSS3/ES2023 مدرن برای رابط‌های کاربری وب).
+۲. تطابق کامل با طرح معماری تأییدشده و انتخاب بهینه‌ترین ابزارها:
+- دقیقاً از زبان، فریم‌ورک و الگوهای مهندسی مصوب در \`selectedOption.techStack\` استفاده کنید و اقلام \`nonGoals\` را وارد پیاده‌سازی نکنید.
 - فایل‌ها را ماژولار، خوش‌ساخت، با اعتبارسنجی ورودی، لاگینگ ساختاریافته، و مدیریت خطای کامل بنویسید.
 - تمام ایمپورت‌ها بین فایل‌ها باید واقعی و دقیق باشد؛ هیچ کتابخانه‌ای را بدون ذکر در \`requirements.txt\` یا \`package.json\` ایمپورت نکنید.
 
@@ -266,15 +304,15 @@ ${stage2Doc.slice(0, 2200)}
 - اگر فایل تنظیمات یا نمونه لازم است، \`.env.example\` را با توضیحات کامل بسازید.
 
 ۴. مجموعه تست خودکار واقعی و قابل اجرا بدون وابستگی به اینترنت/کلید پولی (MANDATORY RUNNABLE TESTS):
-- حتماً یک فایل تست خودکار واقعی بسازید که بلافاصله روی سرور یا سیستم کارفرما قابل اجرا و پاس شدن باشد:
-  - برای پایتون: \`tests/test_suite.py\` (یا \`test_suite.py\`) با استفاده از کتابخانه استاندارد \`unittest\` (بدون نیاز به نصب pytest اگر کتابخانه استاندارد کافی است، با داده‌های نمونه واقعی و Mock برای سرویس‌های بیرونی).
-  - برای Node.js/JS: \`test_suite.mjs\` با استفاده از ماژول استاندارد \`node:test\` و \`node:assert/strict\`.
+- حتماً یک فایل تست خودکار واقعی بسازید که بلافاصله روی سیستم هدف قابل اجرا و پاس شدن باشد:
+  - برای پایتون: \`tests/test_suite.py\` (یا \`test_suite.py\`) با \`unittest\` (و Mock برای سرویس‌های بیرونی).
+  - برای Node.js/JS: \`test_suite.mjs\` با ماژول استاندارد \`node:test\` و \`node:assert/strict\`.
 - از صحت سینتکس و اجراپذیری ۱۰۰٪ کد اصلی و تست‌ها مطمئن شوید.
 
 ۵. سند رسمی تحویل به کارفرما (\`99-Client-Handover-Guide.md\`):
-راهنمای کامل و حرفه‌ای به زبان فارسی شامل خلاصه معماری، پیش‌نیازها، دستورات تک‌خطی اجرا و اجرای تست‌ها، سناریوهای تایید کیفیت و راهنمای عیب‌یابی.
+راهنمای کامل و حرفه‌ای به زبان فارسی شامل خلاصه معماری منتخب، پیش‌نیازها، دستورات تک‌خطی اجرا و اجرای تست‌ها، سناریوهای تایید کیفیت و راهنمای عیب‌یابی.
 
-۶. فرمت خروجی چندفایله (Claude Artifacts Format):
+۶. فرمت خروجی چندفایله (Multi-File Artifact Format):
 هر فایل را دقیقاً با ساختار زیر صادر کنید تا تمام فایل‌ها بدون خطا استخراج شوند:
 
 ### FILE: path/to/filename.ext
@@ -288,6 +326,8 @@ ${stage2Doc.slice(0, 2200)}
     json: false,
     maxTokens: 8192,
     temperature: 0.18,
+    signal: options?.signal,
+    overrideConfig: options?.overrideConfig,
   });
   activeModel = res3.model;
 
@@ -303,7 +343,13 @@ ${stage2Doc.slice(0, 2200)}
   }
 
   options?.partialFilesCallback?.({ ...files });
-  return { files, resolvedMode, model: activeModel };
+  return {
+    files,
+    resolvedMode,
+    model: activeModel,
+    ...(approvedPlan ? { approvedPlan } : {}),
+    ...(planHandoff ? { planHandoff } : {}),
+  };
 }
 
 /**
