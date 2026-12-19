@@ -37,7 +37,13 @@ import {
   refineSingleDeliverableFile,
 } from '../services/deliveryEngine';
 import { assertPlanApprovedForGeneration } from '../services/architecturePlanner';
-import { runArbiterQualityGate } from '../services/arbiterEngine';
+import {
+  ArbiterAuditResult,
+  ServerVerificationEvidence,
+  runArbiterQualityGate,
+} from '../services/arbiterEngine';
+import { hasConfiguredBrowserKey, isStandaloneClientMode } from '../services/browserLLM';
+import { apiFetch } from '../utils/apiFetch';
 import { createZipBlob } from '../utils/zipBuilder';
 import { safeCopyText } from '../utils/safeClipboard';
 import { downloadBlob } from '../utils/safeDownload';
@@ -89,7 +95,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [isAuditing, setIsAuditing] = useState(false);
-  const [arbiterScore, setArbiterScore] = useState<number | null>(null);
+  const [arbiterResult, setArbiterResult] = useState<ArbiterAuditResult | null>(null);
   const [fileListCollapsed, setFileListCollapsed] = useState(false);
   const [briefCollapsed, setBriefCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -117,6 +123,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     setDeleteTarget(null);
     setNewFileFolder(null);
     setRunnerBadge(null);
+    setArbiterResult(null);
     return () => {
       generateAbortRef.current?.abort();
     };
@@ -224,14 +231,71 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     if (!fileNames.length || isAuditing || isGenerating) return;
     setIsAuditing(true);
     setErrorMessage(null);
-    setProgress({ stage: 1, totalStages: 1, label: 'ممیزی ARBITER v2.2...' });
+    setProgress({ stage: 1, totalStages: 2, label: 'مرحله ۱ از ۲: اجرای بررسی واقعی سینتکس و تست روی سرور...' });
+
+    let verificationEvidence: ServerVerificationEvidence = {
+      status: 'not_run',
+      reason: 'در حالت مستقل (بدون سرور محلی)، بررسی اجرایی سرور در دسترس نیست.',
+    };
+
+    if (!isStandaloneClientMode()) {
+      try {
+        const resp = await apiFetch('/api/studio/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            files,
+            mode: 'auto',
+            timeoutMs: 12000,
+          }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (resp.ok && data?.success) {
+          verificationEvidence = {
+            status: data.passed ? 'passed' : 'failed',
+            mode: data.mode,
+            runtime: data.runtime,
+            command: data.command,
+            exitCode: data.exitCode ?? null,
+            timedOut: Boolean(data.timedOut),
+            durationMs: data.durationMs,
+            checks: Array.isArray(data.checks) ? data.checks : [],
+            parsedErrors: Array.isArray(data.parsedErrors) ? data.parsedErrors : [],
+            testSummary: data.testSummary,
+            stdout: typeof data.stdout === 'string' ? data.stdout : '',
+            stderr: typeof data.stderr === 'string' ? data.stderr : '',
+          };
+          setRunnerBadge({
+            passed: Boolean(data.passed),
+            summary: data.passed
+              ? data.testSummary
+                ? `${data.testSummary.passed}/${data.testSummary.total} تست پاس شد`
+                : 'تست و سینتکس تایید شد'
+              : `${(data.parsedErrors?.length || 1)} خطا در اجرا`,
+          });
+        } else {
+          verificationEvidence = {
+            status: 'skipped',
+            reason: data?.error || `بررسی سرور در دسترس نبود (HTTP ${resp.status}).`,
+          };
+        }
+      } catch (runErr: any) {
+        verificationEvidence = {
+          status: 'skipped',
+          reason: runErr?.message || 'برقراری ارتباط با محیط اجرای سرور ناموفق بود.',
+        };
+      }
+    }
+
     try {
+      setProgress({ stage: 2, totalStages: 2, label: 'مرحله ۲ از ۲: ممیزی ARBITER v3.0 با شواهد اجرایی...' });
       const audit = await runArbiterQualityGate({
         job,
         files,
-        onProgress: (msg) => setProgress({ stage: 1, totalStages: 1, label: msg }),
+        verificationEvidence,
+        onProgress: (msg) => setProgress({ stage: 2, totalStages: 2, label: msg }),
       });
-      setArbiterScore(audit.overallScore);
+      setArbiterResult(audit);
       commit(audit.remediatedFiles, {
         status: 'in_progress',
         blueprintMode: mode,
@@ -411,6 +475,16 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 {job.platform} · {job.category}
               </span>
               <span className="kl-badge font-mono tabular-nums">{job.budgetFormatted}</span>
+              <span
+                className="px-2.5 py-0.5 rounded-lg text-[11px] font-medium border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
+                data-testid="studio-ai-source"
+              >
+                {hasConfiguredBrowserKey()
+                  ? 'کلید مستقیم دستگاه'
+                  : aiAvailable
+                    ? 'مسیر پشتیبان Gemini سرور'
+                    : 'کلید هوش مصنوعی تنظیم نشده'}
+              </span>
               {!planApproved && (
                 <span className="px-2.5 py-0.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-800 dark:text-amber-200 border border-amber-500/30 flex items-center gap-1">
                   <Lock className="w-3 h-3" />
@@ -459,13 +533,24 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                     type="button"
                     onClick={handleAudit}
                     disabled={isGenerating || isAuditing}
+                    data-testid="studio-audit-btn"
                     className="kl-btn kl-btn--subtle kl-btn--sm"
                   >
                     {isAuditing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4 text-emerald-500" />}
                     <span>ممیزی ARBITER</span>
-                    {arbiterScore !== null && (
-                      <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[11px] tabular-nums">
-                        {arbiterScore}/100
+                    {arbiterResult && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md font-mono text-[10.5px] tabular-nums ${
+                          arbiterResult.verdict === 'VERIFIED_WITH_CHECKS'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : arbiterResult.verdict === 'CHECKS_FAILED'
+                              ? 'bg-red-500/15 text-red-700 dark:text-red-300'
+                              : arbiterResult.verdict === 'NEEDS_REMEDIATION'
+                                ? 'bg-amber-500/15 text-amber-800 dark:text-amber-200'
+                                : 'bg-slate-500/15 text-[var(--text-secondary)]'
+                        }`}
+                      >
+                        {arbiterResult.evidenceScore !== null ? `${arbiterResult.evidenceScore}/100` : 'بدون امتیاز'}
                       </span>
                     )}
                   </button>
@@ -528,15 +613,28 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
             )}
           </div>
 
-          {isGenerating && progress && (
+          {(isGenerating || isAuditing) && progress && (
             <div className="p-3.5 rounded-xl bg-[var(--surface-subtle)] border border-indigo-500/30 space-y-2">
-              <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--text-primary)]">
-                <span className="flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-indigo-500" /> {progress.label}
+              <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-[var(--text-primary)]">
+                <span className="flex items-center gap-2 min-w-0">
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin text-indigo-500" />
+                  <span className="truncate">{progress.label}</span>
                 </span>
-                <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 tabular-nums">
-                  Stage {progress.stage}/{progress.totalStages}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono text-[11px] text-indigo-600 dark:text-indigo-400 tabular-nums">
+                    Stage {progress.stage}/{progress.totalStages}
+                  </span>
+                  {isGenerating && (
+                    <button
+                      type="button"
+                      onClick={() => generateAbortRef.current?.abort()}
+                      className="kl-btn kl-btn--subtle !h-7 !px-2 !text-[11px]"
+                    >
+                      <X className="w-3 h-3" />
+                      لغو
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="h-2 rounded-full bg-[var(--surface-card)] overflow-hidden">
                 <div
@@ -544,6 +642,41 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                   style={{ width: `${Math.round((progress.stage / progress.totalStages) * 100)}%` }}
                 />
               </div>
+            </div>
+          )}
+
+          {arbiterResult && (
+            <div
+              data-testid="arbiter-evidence-strip"
+              className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[12px] ${
+                arbiterResult.verdict === 'VERIFIED_WITH_CHECKS'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                  : arbiterResult.verdict === 'CHECKS_FAILED'
+                    ? 'bg-red-500/10 border-red-500/30 text-red-900 dark:text-red-200'
+                    : arbiterResult.verdict === 'NEEDS_REMEDIATION'
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200'
+                      : 'bg-[var(--surface-subtle)] border-[var(--border-hairline)] text-[var(--text-primary)]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                <span className="font-bold">{arbiterResult.verdictLabel}</span>
+                <span className="text-[11px] opacity-85">
+                  وضعیت سرور: {arbiterResult.verificationEvidence.status}
+                  {arbiterResult.evidenceScore !== null ? ` · امتیاز: ${arbiterResult.evidenceScore}/100` : ' · بدون امتیاز اجرایی'}
+                  {` · ${arbiterResult.findings.length} یافته`}
+                  {arbiterResult.patchedFilesList.length > 0 ? ` · ${arbiterResult.patchedFilesList.length} فایل اصلاح‌شده (دوباره تست کنید)` : ''}
+                </span>
+              </div>
+              {files['00-Arbiter-Quality-Audit.md'] && (
+                <button
+                  type="button"
+                  onClick={() => openFile('00-Arbiter-Quality-Audit.md')}
+                  className="kl-btn kl-btn--subtle !h-7 !px-2.5 !text-[11px]"
+                >
+                  مشاهده گزارش شواهد
+                </button>
+              )}
             </div>
           )}
 

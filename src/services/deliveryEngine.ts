@@ -270,56 +270,53 @@ ${stage1Doc}
   options?.onProgress?.({
     stage: 3,
     totalStages: 3,
-    label: 'مرحله ۳ از ۳: تولید سورس‌کد مدرن و بدون باگ مطابق طرح تأییدشده + تست خودکار + راهنمای تحویل...',
+    label: 'مرحله ۳ از ۳: تولید کد ماژولار مطابق طرح تأییدشده + تست خودکار قابل اجرا + راهنمای تحویل...',
   });
 
-  const stage3Prompt = `<role_and_authority>
-You are a Staff Principal Systems Architect and Lead Production Engineer.
-Your code is clean, modern, strongly typed, modular, defensive, and adheres strictly to the owner-approved Architecture Plan.
-</role_and_authority>
+  const stage3Prompt = `Role: Principal Systems Architect and Lead Software Engineer.
+Produce clean, strongly typed, modular, defensive code that strictly follows the owner-approved Architecture Plan.
+Use only verifiable facts from the brief and approved plan. Do NOT claim "zero bugs", "guaranteed production", or unverified benchmark numbers.
 
-<task_context>
-عنوان پروژه: ${job.title}
-پلتفرم: ${job.platform} | بودجه کارفرما: ${job.budgetFormatted}
-شرح کارفرما:
+Project Context:
+- Title: ${job.title}
+- Platform: ${job.platform} | Budget: ${job.budgetFormatted}
+- Client Description:
 ${job.description}
-نوع بسته تحویلی: ${resolvedMode}
+- Deliverable Mode: ${resolvedMode}
 ${approvedPlanDirective}${analysisContext}${extraNotes}
 
-مستند فنی مرحله دوم:
+Executive Decisions & Roadmap (Stage 1):
+${stage1Doc}
+
+Technical Specification (Stage 2):
 ${stage2Doc}
-</task_context>
 
-<production_execution_mandates>
-۱. تفکر معماری پیش از کدنویسی (<thinking>):
-ابتدا در <thinking> مطمئن شوید ساختار پوشه‌ها، ایمپورت‌های بین‌فایلی، نوع داده‌ها و خطاگیری بین همه فایل‌ها کاملاً با گزینه منتخب (\`selectedOption\`) و قراردادهای \`keyInterfaces\` در طرح تأییدشده سازگار است.
+Execution Requirements:
+1. Plan alignment:
+- Strictly match \`selectedOption\`, \`functionalRequirements\`, \`moduleBoundaries\`, and \`keyInterfaces\` in the approved Architecture Plan.
+- Do NOT introduce services, databases, or features listed under \`nonGoals\` or absent from the approved stack.
+- Every third-party import must be declared in \`requirements.txt\` or \`package.json\`; do not invent unverified packages.
+- Include explicit input validation, structured error handling, and clear logging.
 
-۲. تطابق کامل با طرح معماری تأییدشده و انتخاب بهینه‌ترین ابزارها:
-- دقیقاً از زبان، فریم‌ورک و الگوهای مهندسی مصوب در \`selectedOption.techStack\` استفاده کنید و اقلام \`nonGoals\` را وارد پیاده‌سازی نکنید.
-- فایل‌ها را ماژولار، خوش‌ساخت، با اعتبارسنجی ورودی، لاگینگ ساختاریافته، و مدیریت خطای کامل بنویسید.
-- تمام ایمپورت‌ها بین فایل‌ها باید واقعی و دقیق باشد؛ هیچ کتابخانه‌ای را بدون ذکر در \`requirements.txt\` یا \`package.json\` ایمپورت نکنید.
+2. No placeholders or stubs:
+- Never emit \`// TODO\`, \`# TODO\`, bare \`pass\` function bodies, \`...\`, or \`// rest of code\`. Implement every file completely.
+- Provide \`.env.example\` (empty values only, never secrets) whenever configuration variables are required.
 
-۳. قانون مطلق بدون Placeholder (ZERO-STUB MANDATE):
-- نوشتن \`// TODO\`, \`# TODO\`, \`pass\` به جای بدنه تابع، \`...\`, یا \`// rest of code\` ممنوع است. همه توابع و کلاس‌ها باید ۱۰۰٪ پیاده‌سازی شوند.
-- اگر فایل تنظیمات یا نمونه لازم است، \`.env.example\` را با توضیحات کامل بسازید.
+3. Mandatory offline-runnable automated tests:
+- Include runnable unit tests that work offline without paid API keys or external network calls (use mocks/fakes):
+  - For Python: \`tests/test_suite.py\` (or \`test_suite.py\`) using \`unittest\`.
+  - For Node.js/JS: \`test_suite.mjs\` using \`node:test\` and \`node:assert/strict\`.
 
-۴. مجموعه تست خودکار واقعی و قابل اجرا بدون وابستگی به اینترنت/کلید پولی (MANDATORY RUNNABLE TESTS):
-- حتماً یک فایل تست خودکار واقعی بسازید که بلافاصله روی سیستم هدف قابل اجرا و پاس شدن باشد:
-  - برای پایتون: \`tests/test_suite.py\` (یا \`test_suite.py\`) با \`unittest\` (و Mock برای سرویس‌های بیرونی).
-  - برای Node.js/JS: \`test_suite.mjs\` با ماژول استاندارد \`node:test\` و \`node:assert/strict\`.
-- از صحت سینتکس و اجراپذیری ۱۰۰٪ کد اصلی و تست‌ها مطمئن شوید.
+4. Client Handover Guide (\`99-Client-Handover-Guide.md\`):
+- Clear Persian engineering guide covering architecture summary, prerequisites, single-command run and test instructions, known limitations / items requiring target-environment verification, and troubleshooting steps.
 
-۵. سند رسمی تحویل به کارفرما (\`99-Client-Handover-Guide.md\`):
-راهنمای کامل و حرفه‌ای به زبان فارسی شامل خلاصه معماری منتخب، پیش‌نیازها، دستورات تک‌خطی اجرا و اجرای تست‌ها، سناریوهای تایید کیفیت و راهنمای عیب‌یابی.
-
-۶. فرمت خروجی چندفایله (Multi-File Artifact Format):
-هر فایل را دقیقاً با ساختار زیر صادر کنید تا تمام فایل‌ها بدون خطا استخراج شوند:
+5. Provider-neutral multi-file output format:
+Emit every file using this exact format (and NO commentary outside file blocks unless brief):
 
 ### FILE: path/to/filename.ext
 \`\`\`language
-[کد یا متن ۱۰۰٪ کامل، بدون خلاصه و آماده اجرا]
-\`\`\`
-</production_execution_mandates>`;
+[complete file content with no omissions]
+\`\`\``;
 
   const res3 = await callBrowserLLM({
     prompt: stage3Prompt,
@@ -361,27 +358,21 @@ export async function refineSingleDeliverableFile(params: {
   currentContent: string;
   instruction: string;
 }): Promise<{ updatedContent: string; model: string }> {
-  const prompt = `<role>
-You are an Elite Staff Principal Engineer and Lead Code Reviewer.
-Your task is to refine, upgrade, or extend the specified file strictly adhering to the highest standards of code completeness, defensive programming, and architecture.
-</role>
+  const prompt = `Role: Principal Engineer and Code Reviewer.
+Refine, fix, or extend the target file completely according to the user's instruction.
 
-<context>
-پروژه: ${params.job.title}
-نام فایل هدف: ${params.fileName}
-دستور ارتقای کاربر:
-«${params.instruction}»
+Project: ${params.job.title}
+Target File: ${params.fileName}
+User Instruction: ${params.instruction}
 
-محتوای فعلی فایل:
+Current File Content:
 ---
 ${params.currentContent}
 ---
-</context>
 
-<rules>
-۱. قانون ممنوعیت خلاصه یا کوتاه‌سازی: تحت هیچ شرایطی از عباراتی نظیر "// کدهای قبلی بدون تغییر می‌مانند" یا "// TODO" استفاده نکنید. کل فایل باید از خط اول تا خط آخر به صورت ۱۰۰٪ کامل و اجرایی تولید شود.
-۲. فرمت خروجی: فقط و فقط خود محتوای نهایی فایل را در یک بلوک کد مناسب صادر کنید (یا متن کامل اگر فایل مارک‌داون است).
-</rules>`;
+Rules:
+1. Output the COMPLETE file from first line to last line. Never use placeholders such as "// rest of code", "// TODO", or "...".
+2. Output only the final file content in a single fenced code block (or raw Markdown if the target file is .md).`;
 
   const res = await callBrowserLLM({
     prompt,
@@ -434,7 +425,11 @@ export async function autoDebugProjectFiles(params: {
 
   const filesContext = sortedEntries
     .map(([name, content]) => {
-      const capped = content.length > 6000 ? `${content.slice(0, 6000)}\n... [truncated]` : content;
+      const limit = errorFileSet.has(name) ? 16000 : 8000;
+      const capped =
+        content.length > limit
+          ? `${content.slice(0, limit)}\n... [truncated ${content.length - limit} chars for prompt budget]`
+          : content;
       return `### FILE: ${name}\n\`\`\`\n${capped}\n\`\`\``;
     })
     .join('\n\n');
@@ -446,44 +441,39 @@ export async function autoDebugProjectFiles(params: {
           .join('\n')
       : 'خطای ساختاری یا شکست تست در خروجی زیر مشاهده شد.';
 
-  const prompt = `<role>
-You are a Staff Production Debugging & Reliability Engineer.
-Your mission is to diagnose the exact root cause of the execution/test failure below and output 100% complete, bug-free repaired file(s) so that all syntax checks and unit tests pass cleanly.
-</role>
+  const prompt = `Role: Reliability and Debugging Engineer.
+Diagnose the exact root cause of the execution or test failure below and emit complete repaired file(s) so syntax checks and unit tests pass.
 
-<failure_telemetry>
-پروژه: ${params.job.title}
-حالت اجرا: ${params.runResult.mode}
-دستور اجراشده: ${params.runResult.command || 'sandbox check'}
-کد خروج (Exit Code): ${params.runResult.exitCode ?? 'unknown'}
-${params.userNote?.trim() ? `یادداشت کاربر: ${params.userNote.trim()}` : ''}
+Failure Telemetry:
+- Project: ${params.job.title}
+- Mode: ${params.runResult.mode}
+- Command: ${params.runResult.command || 'sandbox check'}
+- Exit Code: ${params.runResult.exitCode ?? 'unknown'}
+${params.userNote?.trim() ? `- User Note: ${params.userNote.trim()}` : ''}
 
-خطاهای استخراج‌شده:
+Parsed Errors:
 ${errorsBlock}
 
 STDOUT:
-${(params.runResult.stdout || '(empty)').slice(-2500)}
+${(params.runResult.stdout || '(empty)').slice(-3500)}
 
 STDERR:
-${(params.runResult.stderr || '(empty)').slice(-2500)}
-</failure_telemetry>
+${(params.runResult.stderr || '(empty)').slice(-3500)}
 
-<current_project_files>
+Current Project Files:
 ${filesContext}
-</current_project_files>
 
-<repair_rules>
-۱. ابتدا ریشه دقیق خطا (SyntaxError، ImportError، مسیر اشتباه، TypeError، AssertionError یا وابستگی ازقلم‌افتاده) را تشخیص دهید.
-۲. فقط فایل‌هایی را که نیاز به اصلاح دارند (یا اگر تست اشتباه است، خود تست/کد مربوطه را) به صورت ۱۰۰٪ کامل از خط اول تا خط آخر برگردانید. هرگز از \`// rest of code\` یا \`...\` یا \`# TODO\` استفاده نکنید.
-۳. حتماً در ابتدای پاسخ یک خط توضیح کوتاه فارسی با برچسب زیر بنویسید:
-FIX_SUMMARY: [توضیح ۱ تا ۲ خطی علت ریشه‌ای و اصلاح انجام‌شده]
-۴. سپس هر فایل اصلاح‌شده را دقیقاً با این فرمت برگردانید:
+Repair Rules:
+1. Identify the concrete root cause (SyntaxError, ImportError, wrong path, TypeError, AssertionError, or missing dependency).
+2. Return only files that need changes, each in FULL from first line to last line. Never use \`// rest of code\`, \`...\`, or \`# TODO\`.
+3. Start your response with a concise 1-2 line Persian summary:
+FIX_SUMMARY: [توضیح علت ریشه‌ای و اصلاح انجام‌شده]
+4. Output each repaired file using this provider-neutral format:
 
 ### FILE: path/to/filename.ext
 \`\`\`language
-[کل محتوای جدید و اصلاح‌شده فایل]
-\`\`\`
-</repair_rules>`;
+[complete repaired file content]
+\`\`\``;
 
   const res = await callBrowserLLM({
     prompt,

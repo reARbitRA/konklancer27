@@ -3,7 +3,7 @@
  *
  * اگر `KONKLANCER_API_TOKEN` تنظیم نشده باشد سرور مثل قبل باز است (حالت شخصی
  * روی localhost). اگر تنظیم شده باشد، همه‌ی درخواست‌های API باید توکن را در
- * هدر `x-api-token` (یا `Authorization: Bearer ...` یا `?token=`) بفرستند.
+ * هدر `x-api-token` یا `Authorization: Bearer ...` بفرستند (query-string حذف شد تا توکن در URL/لاگ نشت نکند).
  */
 import type { Request, Response, NextFunction } from 'express';
 
@@ -22,8 +22,6 @@ export function extractToken(req: Request): string | null {
   if (typeof header === 'string' && header.trim()) return header.trim();
   const auth = req.headers.authorization;
   if (typeof auth === 'string' && /^Bearer\s+/i.test(auth)) return auth.replace(/^Bearer\s+/i, '').trim();
-  const queryToken = req.query?.token;
-  if (typeof queryToken === 'string' && queryToken.trim()) return queryToken.trim();
   return null;
 }
 

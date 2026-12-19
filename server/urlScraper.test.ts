@@ -71,9 +71,46 @@ test('fetchAndParseUrl detects Cloudflare challenge and provides helpful instruc
       headers: { 'content-type': 'text/html' },
     });
 
-  const res = await fetchAndParseUrl('https://ponisha.ir/search/projects', mockFetch as any);
+  const res = await fetchAndParseUrl('https://ponisha.ir/search/projects', mockFetch as any, {
+    skipDnsLookup: true,
+  });
   assert.equal(res.success, false);
   assert.equal(res.cloudflareBlocked, true);
   assert.ok(res.error?.includes('Cloudflare'));
   assert.ok(res.error?.includes('سورس HTML'));
+});
+
+test('fetchAndParseUrl blocks direct SSRF targets (loopback and metadata)', async () => {
+  let called = false;
+  const mockFetch = async () => {
+    called = true;
+    return new Response('secret', { status: 200 });
+  };
+
+  const loopback = await fetchAndParseUrl('http://127.0.0.1:8080/internal', mockFetch as any);
+  assert.equal(loopback.success, false);
+  assert.equal(called, false);
+
+  const metadata = await fetchAndParseUrl('http://169.254.169.254/latest/meta-data/', mockFetch as any);
+  assert.equal(metadata.success, false);
+  assert.equal(called, false);
+});
+
+test('fetchAndParseUrl re-validates redirect targets to block SSRF redirects', async () => {
+  const hits: string[] = [];
+  const mockFetch = async (url: string) => {
+    hits.push(url);
+    return new Response(null, {
+      status: 302,
+      headers: { location: 'http://127.0.0.1/secret' },
+    });
+  };
+
+  const res = await fetchAndParseUrl('https://example.com/start', mockFetch as any, {
+    lookup: async (hostname) =>
+      hostname === 'example.com' ? [{ address: '93.184.216.34', family: 4 }] : [{ address: '127.0.0.1', family: 4 }],
+  });
+
+  assert.equal(res.success, false);
+  assert.deepEqual(hits, ['https://example.com/start']);
 });

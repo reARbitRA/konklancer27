@@ -134,7 +134,7 @@ test('HTTP: با توکن فعال، درخواست بدون توکن ۴۰۱ م�
       assert.equal(wrong.status, 401);
 
       const viaQuery = await fetch(`${base}/api/stats?token=super-secret-token`);
-      assert.equal(viaQuery.status, 200);
+      assert.equal(viaQuery.status, 401);
     },
     { token: 'super-secret-token' },
   );

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFileTree, allFolderPaths, countFiles, everyFile, languageOf, fileKind, formatBytes, searchInFiles, uniquePath, isValidFilePath, renameFileKey } from '../src/components/workspace/fileTree';
 import { highlight, lineCount } from '../src/components/workspace/highlight';
+import { sanitizeMarkdownHref } from '../src/components/workspace/MarkdownView';
 
 /**
  * این تست‌ها ابزارهای ورک‌اسپیس کد (درخت فایل، جست‌وجوی پروژه، هایلایت) را
@@ -111,4 +112,21 @@ test('highlight برای زبان‌های مختلف خروجی معنی‌دا
   assert.equal(highlight('plain text', 'text').includes('tok-'), false);
   assert.equal(lineCount('a\nb\nc'), 3);
   assert.equal(lineCount(''), 1);
+});
+
+test('sanitizeMarkdownHref allows only safe link protocols and blocks javascript/data/protocol-relative URLs', () => {
+  assert.equal(sanitizeMarkdownHref('https://example.com/docs'), 'https://example.com/docs');
+  assert.equal(sanitizeMarkdownHref('http://example.com/a?b=1'), 'http://example.com/a?b=1');
+  assert.equal(sanitizeMarkdownHref('mailto:test@example.com'), 'mailto:test@example.com');
+  assert.equal(sanitizeMarkdownHref('#section-1'), '#section-1');
+  assert.equal(sanitizeMarkdownHref('./guide.md'), './guide.md');
+  assert.equal(sanitizeMarkdownHref('/docs/intro'), '/docs/intro');
+
+  assert.equal(sanitizeMarkdownHref('javascript:alert(1)'), null);
+  assert.equal(sanitizeMarkdownHref('JAVASCRIPT:alert(1)'), null);
+  assert.equal(sanitizeMarkdownHref('data:text/html,<script>alert(1)</script>'), null);
+  assert.equal(sanitizeMarkdownHref('vbscript:msgbox(1)'), null);
+  assert.equal(sanitizeMarkdownHref('//evil.example.com/phish'), null);
+  assert.equal(sanitizeMarkdownHref('not a valid url'), null);
+  assert.equal(sanitizeMarkdownHref(''), null);
 });

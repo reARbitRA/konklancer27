@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runLocalStaticInspection } from '../src/services/arbiterEngine';
+import {
+  buildFindingsFromVerificationEvidence,
+  evaluateDeterministicVerdict,
+  runLocalStaticInspection,
+} from '../src/services/arbiterEngine';
 
 test('runLocalStaticInspection: flags lazy stubs and placeholders (TODO, pass)', () => {
   const filesWithStubs = {
@@ -37,6 +41,26 @@ requests>=2.31.0
   assert.ok(phantomFindings.length >= 1, 'Should detect phantom imports httpx or beautifulsoup4');
 });
 
+test('runLocalStaticInspection: recognizes common Python import-to-package aliases', () => {
+  const aliasedPackage = {
+    'parser.py': `
+from bs4 import BeautifulSoup
+import yaml
+import cv2
+`,
+    'requirements.txt': `
+beautifulsoup4>=4.12.0
+PyYAML>=6.0
+opencv-python>=4.8.0
+`,
+    'README.md': '# Guide',
+  };
+
+  const findings = runLocalStaticInspection(aliasedPackage);
+  const phantomFindings = findings.filter(f => f.issue.includes('Phantom Import'));
+  assert.equal(phantomFindings.length, 0, 'Aliased packages should match requirements.txt');
+});
+
 test('runLocalStaticInspection: flags missing requirements.txt when external packages are used', () => {
   const filesMissingReqs = {
     'bot.py': `
@@ -70,3 +94,57 @@ if __name__ == "__main__":
   const findings = runLocalStaticInspection(cleanPackage);
   assert.equal(findings.filter(f => f.severity === 'CRITICAL').length, 0);
 });
+
+test('evaluateDeterministicVerdict: never manufactures a 95 score or passes skipped checks', () => {
+  const result = evaluateDeterministicVerdict({
+    verificationEvidence: { status: 'skipped', reason: 'Server offline' },
+    findings: buildFindingsFromVerificationEvidence({ status: 'skipped', reason: 'Server offline' }),
+    patchedFilesList: [],
+  });
+
+  assert.equal(result.verdict, 'ADVISORY_ONLY');
+  assert.equal(result.evidenceScore, null);
+  assert.equal(result.scoreBasis, 'not_scored');
+});
+
+test('evaluateDeterministicVerdict: returns CHECKS_FAILED when server verification fails', () => {
+  const evidence = {
+    status: 'failed' as const,
+    command: 'python3 -m unittest',
+    exitCode: 1,
+    checks: [{ name: 'unit tests', ok: false, detail: '1 assertion failed' }],
+    testSummary: { total: 4, passed: 3, failed: 1 },
+  };
+  const result = evaluateDeterministicVerdict({
+    verificationEvidence: evidence,
+    findings: buildFindingsFromVerificationEvidence(evidence),
+    patchedFilesList: [],
+  });
+
+  assert.equal(result.verdict, 'CHECKS_FAILED');
+  assert.ok(result.evidenceScore !== null && result.evidenceScore < 80);
+});
+
+test('evaluateDeterministicVerdict: requires re-running checks after patches are produced', () => {
+  const evidence = {
+    status: 'passed' as const,
+    command: 'node --test',
+    exitCode: 0,
+    checks: [{ name: 'syntax', ok: true, detail: 'ok' }],
+  };
+  const clean = evaluateDeterministicVerdict({
+    verificationEvidence: evidence,
+    findings: [],
+    patchedFilesList: [],
+  });
+  assert.equal(clean.verdict, 'VERIFIED_WITH_CHECKS');
+  assert.equal(clean.evidenceScore, 100);
+
+  const patched = evaluateDeterministicVerdict({
+    verificationEvidence: evidence,
+    findings: [],
+    patchedFilesList: ['main.py'],
+  });
+  assert.equal(patched.verdict, 'NEEDS_REMEDIATION');
+});
+

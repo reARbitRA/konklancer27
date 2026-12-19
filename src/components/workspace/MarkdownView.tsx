@@ -5,6 +5,33 @@ import { languageOf } from './fileTree';
 
 const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|\[[^\]\n]+\]\([^)\n]+\))/g;
 
+/**
+ * Allows only safe link targets (`https:`, `http:`, `mailto:`, `#anchor`, single-slash relative paths).
+ * Rejects `javascript:`, `data:`, `vbscript:`, protocol-relative `//...`, and malformed URLs.
+ */
+export function sanitizeMarkdownHref(rawUrl: string | undefined): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+  if (/[\u0000-\u001f\u007f]/.test(trimmed)) return null;
+  if (trimmed.startsWith('//')) return null;
+  if (trimmed.startsWith('#') || trimmed.startsWith('./') || trimmed.startsWith('../')) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/')) {
+    return trimmed.startsWith('//') ? null : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const protocol = parsed.protocol.toLowerCase();
+    if (protocol === 'https:' || protocol === 'http:' || protocol === 'mailto:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function renderInline(text: string): React.ReactNode[] {
   const nodes: React.ReactNode[] = [];
   let lastIndex = 0;
@@ -31,17 +58,26 @@ export function renderInline(text: string): React.ReactNode[] {
       );
     } else if (token.startsWith('[')) {
       const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
-      nodes.push(
-        <a
-          key={key}
-          href={linkMatch?.[2]}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-500"
-        >
-          {linkMatch?.[1] ?? token}
-        </a>,
-      );
+      const safeHref = sanitizeMarkdownHref(linkMatch?.[2]);
+      if (safeHref) {
+        nodes.push(
+          <a
+            key={key}
+            href={safeHref}
+            target={safeHref.startsWith('#') ? undefined : '_blank'}
+            rel={safeHref.startsWith('#') ? undefined : 'noopener noreferrer'}
+            className="font-medium text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-500"
+          >
+            {linkMatch?.[1] ?? token}
+          </a>,
+        );
+      } else {
+        nodes.push(
+          <span key={key} className="text-[var(--text-secondary)]" title="لینک ناامن مسدود شد">
+            {linkMatch?.[1] ?? token}
+          </span>,
+        );
+      }
     } else {
       nodes.push(
         <em key={key} className="text-[var(--text-secondary)]">

@@ -25,7 +25,7 @@ import { getBidStore } from './server/store';
 import { registerBidRoutes } from './server/bidRoutes';
 import { runProjectInSandbox } from './server/sandboxRunner';
 import { ScanScheduler } from './server/scheduler';
-import { createApiTokenGuard, describeApiAuth, readApiToken } from './server/apiAuth';
+import { createApiTokenGuard, describeApiAuth, isAuthorized, readApiToken } from './server/apiAuth';
 import { extractBearerJwt, verifySupabaseJwt } from './server/supabaseJwt';
 import { createTelegramAuthHandler } from './server/telegramAuth';
 import { notifyNotableJobs, readAlertConfig } from './server/notifier';
@@ -1356,7 +1356,15 @@ app.post('/api/llm/relay', async (req: Request, res: Response) => {
     if (!isLLMRelayAllowed(parsed.hostname)) {
       return res.status(403).json({ ok: false, error: `Host not allow-listed: ${parsed.hostname}` });
     }
+    const urlCheck = await validateExternalEndpointUrl(targetUrl);
+    if (!urlCheck.ok) {
+      return res.status(403).json({ ok: false, error: urlCheck.error || 'Target URL blocked by security policy' });
+    }
+
     const reqMethod: string = (req.body?.req_method || req.body?.method || 'POST').toUpperCase();
+    if (!['GET', 'POST'].includes(reqMethod)) {
+      return res.status(405).json({ ok: false, error: `Method not allowed: ${reqMethod}` });
+    }
     const reqHeadersIn: Record<string, string> = req.body?.req_headers || req.body?.headers || {};
     const reqBody: string | null = req.body?.req_body ?? req.body?.body ?? null;
     const forwardHeaders: Record<string, string> = {};
@@ -1367,16 +1375,41 @@ app.post('/api/llm/relay', async (req: Request, res: Response) => {
     }
     if (!forwardHeaders['Content-Type'] && !forwardHeaders['content-type']) forwardHeaders['Content-Type'] = 'application/json';
 
-    // Inject server-managed keys if client sent placeholder (APK بدون کلید)
+    const rawAuthHeader = forwardHeaders['Authorization'] || forwardHeaders['authorization'] || '';
+    const wantsServerManagedKey =
+      rawAuthHeader === 'Bearer __SERVER__' ||
+      forwardHeaders['x-server-managed'] === '1' ||
+      targetUrl.includes('__SERVER__') ||
+      (!rawAuthHeader && !targetUrl.includes('key='));
+
+    const hasVerifiedJwt = Boolean((req as Request & { user?: { id: string } }).user?.id);
+    const hasValidApiToken = Boolean(API_TOKEN && isAuthorized(req, API_TOKEN));
+    const callerAuthenticated = hasVerifiedJwt || hasValidApiToken;
+
+    if (wantsServerManagedKey && !callerAuthenticated) {
+      return res.status(401).json({
+        ok: false,
+        status: 401,
+        code: 'RELAY_AUTH_REQUIRED',
+        bodyText: '',
+        error: 'تزریق کلیدهای سرور در رله نیازمند احراز هویت (KONKLANCER_API_TOKEN یا JWT معتبر Supabase) است.',
+      });
+    }
+
+    // Inject server-managed keys only for explicitly authenticated callers
     const injectServerKeysNode = (url: string, headers: Record<string, string>) => {
       const isPlaceholder = (headers['Authorization'] || headers['authorization'] || '') === 'Bearer __SERVER__' || headers['x-server-managed'] === '1';
       const urlHasRealKey = url.includes('key=') && !url.includes('key=__SERVER__');
       const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } })();
-      let nUrl = url; let nH = { ...headers };
+      let nUrl = url;
+      const nH = { ...headers };
+      delete nH['x-server-managed'];
       if (nUrl.includes('__SERVER__')) { try { const u = new URL(nUrl); if (u.searchParams.get('key') === '__SERVER__') u.searchParams.delete('key'); nUrl = u.toString(); } catch {} }
       if (nH['Authorization'] === 'Bearer __SERVER__') delete nH['Authorization'];
       if (nH['authorization'] === 'Bearer __SERVER__') delete nH['authorization'];
-      if (!isPlaceholder && urlHasRealKey && (nH['Authorization'] || nH['authorization'])) return { url: nUrl, headers: nH };
+      if (!callerAuthenticated || (!isPlaceholder && urlHasRealKey && (nH['Authorization'] || nH['authorization']))) {
+        return { url: nUrl, headers: nH };
+      }
       if (host === 'api.groq.com') { const k = process.env.GROQ_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
       else if (host === 'api.openai.com') { const k = process.env.OPENAI_API_KEY || process.env.AGNES_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
       else if (host === 'api.openrouter.ai' || host === 'openrouter.ai') { const k = process.env.OPENROUTER_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
@@ -1386,13 +1419,18 @@ app.post('/api/llm/relay', async (req: Request, res: Response) => {
       else if (host.includes('generativelanguage.googleapis.com') && !nUrl.includes('key=')) { const k = process.env.GEMINI_KEY_P3 || process.env.GEMINI_API_KEY || ''; if (k) { try { const u = new URL(nUrl); u.searchParams.set('key', k); nUrl = u.toString(); } catch {} } }
       return { url: nUrl, headers: nH };
     };
-    let effectiveUrl = targetUrl; let effectiveHeaders: Record<string,string> = { ...forwardHeaders };
-    try { const inj = injectServerKeysNode(targetUrl, forwardHeaders); effectiveUrl = inj.url; effectiveHeaders = inj.headers; } catch {}
+
+    let effectiveUrl = targetUrl;
+    let effectiveHeaders: Record<string, string> = { ...forwardHeaders };
+    const inj = injectServerKeysNode(targetUrl, forwardHeaders);
+    effectiveUrl = inj.url;
+    effectiveHeaders = inj.headers;
 
     const upstream = await fetch(effectiveUrl, {
       method: reqMethod,
       headers: effectiveHeaders,
-      body: reqBody != null ? reqBody : undefined,
+      body: reqMethod === 'POST' && reqBody != null ? reqBody : undefined,
+      redirect: 'manual',
       signal: AbortSignal.timeout(25_000),
     });
     const bodyText = await upstream.text();

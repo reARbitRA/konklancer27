@@ -1,6 +1,10 @@
 import * as cheerio from 'cheerio';
 import { extractBudgetToman, extractProposalsCount, platformOf, type FeedJob } from './scannerBridge';
 import { detectCategory, categoryLabel } from '../shared/taxonomy';
+import { validateExternalEndpointUrl } from './urlSecurity';
+
+const MAX_SCRAPE_RESPONSE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_REDIRECT_HOPS = 5;
 
 export interface ScrapedProjectItem {
   id: string;
@@ -236,32 +240,105 @@ export function parseHtmlProjects(
 }
 
 /**
- * واکشی مستقیم URL با هدرهای شبیه‌ساز مرورگر و تجزیه به پروژه‌های استاندارد
+ * واکشی مستقیم URL با اعتبارسنجی ضد-SSRF (در هر هاپ ریدایرکت) و سقف حجم پاسخ
  */
 export async function fetchAndParseUrl(
   targetUrl: string,
   fetchImpl: typeof fetch = fetch,
+  options?: {
+    lookup?: (hostname: string) => Promise<Array<{ address: string; family: number }>>;
+    skipDnsLookup?: boolean;
+  },
 ): Promise<UrlScrapeResult> {
-  const url = targetUrl.trim();
-  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+  const initialUrl = targetUrl.trim();
+  if (!initialUrl.startsWith('http://') && !initialUrl.startsWith('https://')) {
     return {
       success: false,
-      url,
+      url: initialUrl,
       projects: [],
       error: 'نشانی اینترنتی نامعتبر است؛ باید با http:// یا https:// آغاز شود.',
       sourceType: 'fetched',
     };
   }
 
+  let currentUrl = initialUrl;
   try {
-    const res = await fetchImpl(url, {
-      method: 'GET',
-      headers: BROWSER_HEADERS,
-      signal: AbortSignal.timeout(15_000),
-    });
+    let res: Response | null = null;
+    for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
+      const check = await validateExternalEndpointUrl(currentUrl, {
+        lookup: options?.lookup,
+        skipDnsLookup: options?.skipDnsLookup,
+      });
+      if (!check.ok || !check.url) {
+        return {
+          success: false,
+          url: currentUrl,
+          projects: [],
+          error: check.error || 'آدرس مقصد از نظر امنیتی (SSRF) مجاز نیست.',
+          sourceType: 'fetched',
+        };
+      }
+
+      res = await fetchImpl(check.url.toString(), {
+        method: 'GET',
+        headers: BROWSER_HEADERS,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      const isRedirect = res.status >= 300 && res.status < 400;
+      const location = res.headers?.get?.('location');
+      if (isRedirect && location) {
+        if (hop === MAX_REDIRECT_HOPS) {
+          return {
+            success: false,
+            url: currentUrl,
+            projects: [],
+            error: 'تعداد تغییر مسیرهای (Redirect) نشانی مقصد بیش از حد مجاز است.',
+            sourceType: 'fetched',
+          };
+        }
+        currentUrl = new URL(location, check.url).toString();
+        continue;
+      }
+      break;
+    }
+
+    if (!res) {
+      return {
+        success: false,
+        url: currentUrl,
+        projects: [],
+        error: 'پاسخی از سرور مقصد دریافت نشد.',
+        sourceType: 'fetched',
+      };
+    }
+
+    const contentLengthHeader = res.headers?.get?.('content-length');
+    if (contentLengthHeader) {
+      const declaredLength = Number(contentLengthHeader);
+      if (Number.isFinite(declaredLength) && declaredLength > MAX_SCRAPE_RESPONSE_BYTES) {
+        return {
+          success: false,
+          url: currentUrl,
+          projects: [],
+          error: 'حجم پاسخ سرور مقصد بیش از سقف مجاز (۵ مگابایت) است.',
+          sourceType: 'fetched',
+        };
+      }
+    }
 
     const status = res.status;
     const html = await res.text();
+    if (Buffer.byteLength(html, 'utf8') > MAX_SCRAPE_RESPONSE_BYTES) {
+      return {
+        success: false,
+        url: currentUrl,
+        projects: [],
+        error: 'حجم محتوای دریافت‌شده بیش از سقف مجاز (۵ مگابایت) است.',
+        sourceType: 'fetched',
+      };
+    }
 
     // بررسی محافظت Cloudflare یا ممانعت آنتی‌بات
     const isCloudflare =
@@ -276,7 +353,7 @@ export async function fetchAndParseUrl(
     if (isCloudflare) {
       return {
         success: false,
-        url,
+        url: currentUrl,
         projects: [],
         cloudflareBlocked: true,
         error:
@@ -288,18 +365,18 @@ export async function fetchAndParseUrl(
     if (!res.ok) {
       return {
         success: false,
-        url,
+        url: currentUrl,
         projects: [],
         error: `پاسخ خطا از سرور مقصد (${status}): ${res.statusText}`,
         sourceType: 'fetched',
       };
     }
 
-    const projects = parseHtmlProjects(html, url);
+    const projects = parseHtmlProjects(html, currentUrl);
     if (projects.length === 0) {
       return {
         success: false,
-        url,
+        url: currentUrl,
         projects: [],
         error:
           'صفحه با موفقیت دریافت شد اما هیچ پروژه‌ای در ساختار آن شناسایی نشد. ممکن است صفحه با جاوااسکریپت پس از لود رندر شود (SPA)؛ در این صورت سورس صفحه را کپی کرده و در تب HTML پیست کنید.',
@@ -309,14 +386,14 @@ export async function fetchAndParseUrl(
 
     return {
       success: true,
-      url,
+      url: currentUrl,
       projects,
       sourceType: 'fetched',
     };
   } catch (err: any) {
     return {
       success: false,
-      url,
+      url: currentUrl,
       projects: [],
       error: `عدم برقراری ارتباط با نشانی مورد نظر: ${err.message || 'خطای تایم‌اوت یا اتصال شبکه'}`,
       sourceType: 'fetched',

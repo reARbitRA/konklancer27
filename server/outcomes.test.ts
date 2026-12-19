@@ -137,11 +137,11 @@ test('api auth: بدون توکن همه مجازند', () => {
   assert.equal(isAuthorized({ headers: {}, query: {} } as any, null), true);
 });
 
-test('api auth: توکن از هدر، Bearer و کوئری خوانده می‌شود', () => {
+test('api auth: توکن فقط از هدر و Bearer خوانده می‌شود و query-string رد می‌شود', () => {
   const expected = 'secret-token-123';
   assert.equal(extractToken({ headers: { 'x-api-token': 'secret-token-123' }, query: {} } as any), expected);
   assert.equal(extractToken({ headers: { authorization: 'Bearer secret-token-123' }, query: {} } as any), expected);
-  assert.equal(extractToken({ headers: {}, query: { token: expected } } as any), expected);
+  assert.equal(extractToken({ headers: {}, query: { token: expected } } as any), null);
   assert.equal(extractToken({ headers: {}, query: {} } as any), null);
   assert.equal(isAuthorized({ headers: { 'x-api-token': 'wrong' }, query: {} } as any, expected), false);
   assert.equal(isAuthorized({ headers: { 'x-api-token': 'wrong-token-123' }, query: {} } as any, expected), false);
