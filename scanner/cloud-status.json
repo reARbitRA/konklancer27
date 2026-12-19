@@ -1,30 +1,13 @@
 {
-  "phase": "finished",
-  "job_status": "success",
-  "run_url": "https://github.com/reARbitRA/konklancer27/actions/runs/50528019927",
-  "finished_at": "2026-12-19T19:12:30+00:00",
-  "projects_this_run": 216,
-  "by_category": {
-    "dev": 65,
-    "graphic": 15,
-    "docs": 14,
-    "automation": 16,
-    "video": 21,
-    "uiux": 8,
-    "image": 2,
-    "marketing": 18,
-    "other": 34,
-    "writing": 11,
-    "data": 7,
-    "translation": 4,
-    "ai": 1
+  "phase": "started",
+  "run_url": "https://github.com/reARbitRA/konklancer27/actions/runs/50556381159",
+  "started_at": "2026-12-19T23:55:44+00:00",
+  "request": {
+    "platforms": "parscoders,ponisha,karlancer",
+    "pages": 4,
+    "delay": 2,
+    "telegram": 1
   },
-  "by_source": {
-    "ponisha": 80,
-    "karlancer": 96,
-    "telegram:ponisha_ir": 20,
-    "telegram:workarc": 20
-  },
-  "diagnostics": "=== parscoders.com ===\nrobots.txt -> 000\ncurl-failed\nصفحه اصلی -> 000 (0 bytes)\ncurl-failed\nrobots (۳۰۰ کاراکتر اول):\n\nسربرگ‌ها:\n\n=== ponisha.ir ===\nrobots.txt -> 200\nصفحه اصلی -> 200 (611914 bytes)\nrobots (۳۰۰ کاراکتر اول):\nUser-agent: *\nDisallow: *?*\nDisallow: /profile/*/portfolio*\nAllow: /*?referer=*\nAllow: /*.css$\nAllow: /*.js$\n\n\nSitemap: https://ponisha.ir/sitemap.xml\n\nسربرگ‌ها:\nHTTP/2 200 \nx-nextjs-cache: HIT\nx-powered-by: Next.js\ncontent-type: text/html; charset=utf-8\nx-envoy-upstream-service-time: 19\nserver: istio-envoy\n\n=== www.karlancer.com ===\nrobots.txt -> 200\nصفحه اصلی -> 200 (502975 bytes)\nrobots (۳۰۰ کاراکتر اول):\nUser-agent: *\n\nDisallow: /panel/\nDisallow: /404\nDisallow: /500\nDisallow: /freelancer?q=*\nDisallow: /edu/search?q=*\nDisallow: /search?q=*\nDisallow: /services?q=*\nDisallow: /worksample?q=*\nDisallow: /api/file/workdiary/*\nDisallow: /external-payment/*\nDisallow: /external-charge/*\n\nAllow: /api/file*\n\n#S\nسربرگ‌ها:\nHTTP/2 200 \ncontent-type: text/html; charset=utf-8\nx-frame-options: DENY\nx-l: front\nx-xss-protection: 1; mode=block\nserver: ArvanCloud\nx-cache: BYPASS\nx-request-id: bcbbf700fc9e59f1d2ce038b589cbf2c\n\n=== t.me ===\nrobots.txt -> 404\nصفحه اصلی -> 302 (0 bytes)\nrobots (۳۰۰ کاراکتر اول):\n<html>\n<head><title>404 Not Found</title></head>\n<body>\n<center><h1>404 Not Found</h1></center>\n<hr><center>nginx/1.30.7</center>\n</body>\n</html>\n\nسربرگ‌ها:\nHTTP/2 302 \nserver: nginx/1.30.7\ncontent-type: text/html; charset=UTF-8\n\n[parscoders] صفحه 1 خوانده نشد — robots.txt میزبان parscoders.com خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://parscoders.com/projects\n[ponisha] صفحه 1: 20 پروژه\n[ponisha] صفحه 2: 20 پروژه\n[ponisha] صفحه 3: 20 پروژه\n[ponisha] صفحه 4: 20 پروژه\n[karlancer] صفحه 1: 24 پروژه\n[karlancer] صفحه 2: 24 پروژه\n[karlancer] صفحه 3: 24 پروژه\n[karlancer] صفحه 4: 24 پروژه\nدسته‌ها: توسعه وب، پلتفرم و نرم‌افزار: 53 · سایر: 27 · ویدیو و انیمیشن: 18 · گرافیک، لوگو و بروشور: 15 · مارکتینگ، سئو و شبکه‌های اجتماعی: 15 · اتوماسیون، ربات و اسکرپینگ: 12 · مستندات فنی، طرح توجیهی و اسناد: 9 · کپی‌رایتینگ، محتوا و مقاله‌نویسی: 9 · رابط کاربری و طراحی سایت: 6 · داده، اکسل پیشرفته و تحلیل: 6 · ترجمه تخصصی و زیرنویس: 4 · ویرایش و روتوش تصویر: 1 · هوش مصنوعی، پرامپت و ورک‌فلو: 1\n176 مورد خوانده شد؛ 176 پس از فیلتر؛ 176 مورد جدید در scanner/out/projects.jsonl\n=== جمع‌بندی صفحه‌ها ===\n176\nکانال‌های فعال برای اسکن: ['ponisha_ir', 'workarc']\n@ponisha_ir: 20 پیام\n@workarc: 20 پیام\n40 مورد خوانده شد؛ 40 پس از فیلتر؛ 40 مورد جدید در scanner/out/projects.jsonl\n[parscoders] ذخیره نشد — robots.txt میزبان parscoders.com خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://parscoders.com/project/only-available\n[project-only-available] ذخیره نشد — robots.txt میزبان parscoders.com خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://parscoders.com/project/only-available\n[ponisha] ذخیره شد: ponisha.html.gz (212078 کاراکتر → 22859 بایت فشرده)\n[karlancer] ذخیره شد: karlancer.html.gz (498705 کاراکتر → 36352 بایت فشرده)\n[telegram-ponisha_ir] ذخیره شد: telegram-ponisha_ir.html.gz (122916 کاراکتر → 18427 بایت فشرده)\n[telegram-workarc] ذخیره شد: telegram-workarc.html.gz (130053 کاراکتر → 17971 بایت فشرده)\n[telegram-freelancer_projects] ذخیره شد: telegram-freelancer_projects.html.gz (102537 کاراکتر → 10519 بایت فشرده)\n5 نمونه ذخیره شد. فهرست: scanner/out/live-captures/manifest.json\n[tg:ponisha_ir p1] +20 rows (before=26983)\n[tg:ponisha_ir p2] +20 rows (before=26963)\n[tg:ponisha_ir p3] +20 rows (before=26943)\n[tg:ponisha_ir p4] +20 rows (before=26923)\n[tg:ponisha_ir p5] +20 rows (before=26903)\n[tg:ponisha_ir p6] +20 rows (before=26883)\n[tg:workarc p1] +19 rows (before=317)\n[tg:workarc p2] +12 rows (before=289)\n[parscoders] https://parscoders.com/project/only-available error: [Errno 111] Connection refused\n[parscoders] https://parscoders.com/project/only-available?page=2 error: [Errno 111] Connection refused\n[parscoders] https://parscoders.com/project/only-available?page=3 error: [Errno 111] Connection refused\n[parscoders] https://parscoders.com/project/only-available?page=4 error: [Errno 111] Connection refused\n[parscoders] https://parscoders.com/project/service/programming error: [Errno 111] Connection refused\n[parscoders] https://parscoders.com/project/service/artificial-intelligence error: [Errno 111] Connection refused\n[parscoders] https://parscoders.com/project/service/content-creation error: [Errno 111] Connection refused\n[karlancer] https://www.karlancer.com/search -> +22 rows\n[karlancer] https://www.karlancer.com/search?page=2 -> +24 rows\n[ponisha] https://ponisha.ir/search/projects -> +20 rows\nSaved 800 clean multi-page rows to scanner/cloud-feed.jsonl\nSupabase batch 1: HTTP 201 (100 rows)\nSupabase batch 2: HTTP 200 (100 rows)\nSupabase batch 3: HTTP 201 (100 rows)\nSupabase batch 4: HTTP 201 (100 rows)\n",
-  "note": "فید واقعی از اجرای اسکنر روی رانر گیت‌هاب؛ هیچ داده‌ی ساختگی در آن نیست."
+  "projects_in_feed": 0,
+  "note": "اسکن واقعی روی رانر گیت‌هاب؛ این فایل خودش نشان می‌دهد اجرا شروع شده است."
 }
