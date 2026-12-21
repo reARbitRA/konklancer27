@@ -91,3 +91,11 @@ E2E آفلاین با دو صفحه‌ی آزمایشی (کارت‌های RTL �
 **Verified:** `npm test` 160 passed; `npm run lint` passed; `npm run test:dom` 102/102 passed and included a successful production build. Existing build warnings: large JS chunk and ineffective dynamic import. The first DOM rerun had `ReferenceError: document is not defined`; the assertion was corrected to `window.document`, and the final run passed.
 **Not verified:** No live provider request (no user key used); direct provider access still depends on CORS/network/region/quota. No Supabase/Vercel deployment or gateway inference was performed. No provider secret was added.
 **Status:** T-008 DONE and committed as `1adb5ea` on the fixed Arena branch; T-006 stays OPEN/paused; T-009 stays OPEN pending UI-spec revision/approval.
+
+## 2026-12-21 · session-010 · T-010 reliable Node and Android CI builds
+**Request:** Fix failing repository workflows, ensure a successful Android APK, and repair related builds.
+**Implemented:** Approved SPEC-011. Added root `package-lock.json` generated with the documented legacy peer policy; aligned `npm ci` in production/debug APK, CI verify, and multi-target release workflows; added the lockfile to APK workflow path filters; fixed `Server`/`Terminal` icon imports and the preview target union; updated README install instructions.
+**Verified locally:** `npm ci --legacy-peer-deps`; `npm run lint`; `npm test` (189/189); `npm run build`; `npm run build:all`; `npm run test:dom` (102/102); `npx cap sync android`; `git diff --check`.
+**Hosted:** Release APK run `50878788053` passed through Gradle release assembly and artifact upload; downloaded APK identified as Android package with APK signing block (3,723,922 bytes, archive integrity passed). Debug APK run `50878790269` passed and artifact archive verified (4,662,206 bytes). Release bundle run `50878811711` passed. Feature-branch stable APK publishing was skipped.
+**Caveat:** Push-triggered APK and PR-triggered CI workflow runs concluded `action_required` without jobs. Manual dispatch of both APK workflows and release packaging passed. CI workflow does not define `workflow_dispatch`; its checks passed locally and the APK workflow's lint/build steps passed on-host.
+**Branch/PR:** `feat/T-010-reliable-ci-builds`, commit `7d59080`, PR #3 OPEN. No merge or direct `main` push.

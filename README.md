@@ -10,7 +10,7 @@
 
 ## راه‌اندازی
 ```bash
-npm install --legacy-peer-deps   # یک تضاد peer بین esbuild و vite وجود دارد؛ react-is هم لازم است
+npm ci --legacy-peer-deps        # نصب تکرارپذیر طبق package-lock.json؛ react-is هم لازم است
 cp .env.example .env             # و مقادیر را پر کنید
 npm start                        # http://localhost:3000
 ```

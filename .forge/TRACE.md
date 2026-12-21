@@ -48,3 +48,12 @@
 - SPEC-008 security notice / AC-7 → `SettingsModal.tsx` disclosure of browser/WebView storage risk and provider data policies; `scripts/dom-smoke.mjs` asserts that the notice is visible.
 - SPEC-008 R7/R8 and AC-5/AC-6 → existing vault profiles/settings preserved; no build-time or APK provider key introduced. Personal setup and `.env.example` document post-install device entry.
 - Verification → 160 Node tests, lint, production build, DOM smoke 102/102; no live provider key or inference used. SPEC-006/T-006 remain paused; SPEC-009/T-009 remain draft/open and unimplemented.
+
+## 2026-12-21 · SPEC-011 / T-010 · reliable Node and Android CI
+- R1/R2 → root `package-lock.json`; `--legacy-peer-deps` used for lock generation and `npm ci` in `.github/workflows/{android-apk,build-android-apk,ci-verify,release-all}.yml`.
+- R3 → `.github/workflows/android-apk.yml` recognizes lockfile changes; hosted run `50878788053` completed signed release assembly and uploaded `KonkLancer-Studio.apk` (3,723,922 bytes). Branch release publishing remained skipped.
+- R4 → hosted debug APK run `50878790269` uploaded `app-debug.apk` (4,662,206 bytes); release package run `50878811711` uploaded all expected targets.
+- Typecheck build blocker → `MultiTargetPreview.tsx` imports the `Server` and `Terminal` icons and includes `api`/`cli` in `PreviewTarget`.
+- README setup recommends reproducible `npm ci --legacy-peer-deps`.
+- Verification → clean npm install, lint, 189 Node tests, Vite build, build:all, DOM smoke 102/102, Capacitor sync; both downloaded APKs passed ZIP integrity checks.
+- GitHub PR/push event runs reported `action_required` without jobs; manual APK/release workflow_dispatch runs passed. PR #3 is OPEN on `feat/T-010-reliable-ci-builds`.

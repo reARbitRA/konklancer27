@@ -4,13 +4,15 @@ import {
   Cpu,
   Monitor,
   Palette,
+  Server,
   Send,
   Smartphone,
   Tablet,
+  Terminal,
   RotateCcw,
 } from 'lucide-react';
 
-type PreviewTarget = 'web' | 'bot' | 'mcp';
+type PreviewTarget = 'web' | 'api' | 'bot' | 'mcp' | 'cli';
 type Viewport = 'desktop' | 'tablet' | 'mobile';
 
 interface UiEditorState {
