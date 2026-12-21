@@ -14,3 +14,4 @@ The linked specification files are the source of truth. Do not change a specific
 | SPEC-008 | [Temporary direct LLM provider access](SPEC-008-temporary-direct-llm.md) | APPROVED |
 | SPEC-009 | [Modern brutalist UI and app-wide micro-interactions](SPEC-009-modern-brutalist-ui.md) | DRAFT |
 | SPEC-010 | [Generated Artifact Quality and Evidence-Based Verification](SPEC-010-generated-artifact-quality.md) | DRAFT |
+| SPEC-011 | [Reliable Node and Android CI Builds](SPEC-011-reliable-node-android-ci.md) | APPROVED |

@@ -9,6 +9,7 @@ on:
       - 'android/**'
       - 'capacitor.config.ts'
       - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -52,7 +53,7 @@ jobs:
 
       - name: Install dependencies, lint, build web bundle & sync Capacitor
         run: |
-          npm ci
+          npm ci --legacy-peer-deps
           npm run lint
           npm run build
           npx cap sync android
