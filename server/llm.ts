@@ -205,6 +205,24 @@ export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig |
     };
   }
 
+  const arenaKey = env.ARENA_API_KEY?.trim();
+  if (arenaKey) {
+    return {
+      gatewayUrl: 'https://api.arena.ai/v1/chat/completions',
+      apiKey: arenaKey,
+      timeoutMs,
+      privacy,
+      cacheDir,
+      cacheTtlMs,
+      directCustom: {
+        provider: 'arena',
+        endpoint: 'https://api.arena.ai/v1/chat/completions',
+        apiKey: arenaKey,
+        model: env.ARENA_MODEL?.trim() || 'arena-auto',
+      },
+    };
+  }
+
   const openRouterKey = env.OPENROUTER_API_KEY?.trim();
   if (openRouterKey) {
     return {

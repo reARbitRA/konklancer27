@@ -1410,7 +1410,8 @@ app.post('/api/llm/relay', async (req: Request, res: Response) => {
       if (!callerAuthenticated || (!isPlaceholder && urlHasRealKey && (nH['Authorization'] || nH['authorization']))) {
         return { url: nUrl, headers: nH };
       }
-      if (host === 'api.groq.com') { const k = process.env.GROQ_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
+      if (host === 'api.arena.ai') { const k = process.env.ARENA_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
+      else if (host === 'api.groq.com') { const k = process.env.GROQ_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
       else if (host === 'api.openai.com') { const k = process.env.OPENAI_API_KEY || process.env.AGNES_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
       else if (host === 'api.openrouter.ai' || host === 'openrouter.ai') { const k = process.env.OPENROUTER_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
       else if (host === 'api.deepseek.com') { const k = process.env.DEEPSEEK_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }

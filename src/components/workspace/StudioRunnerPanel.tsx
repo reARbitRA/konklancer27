@@ -17,6 +17,7 @@ import {
 import { FreelanceJob } from '../../types';
 import { apiFetch } from '../../utils/apiFetch';
 import { autoDebugProjectFiles } from '../../services/deliveryEngine';
+import { MultiTargetPreview } from './MultiTargetPreview';
 
 export type RunnerMode = 'auto' | 'syntax' | 'test' | 'run';
 
@@ -298,19 +299,17 @@ export const StudioRunnerPanel: React.FC<StudioRunnerPanelProps> = ({
           >
             <Terminal className="w-3.5 h-3.5" /> خروجی و تست
           </button>
-          {htmlFiles.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('preview')}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors ${
-                activeTab === 'preview'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" /> پیش‌نمایش زنده وب
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setActiveTab('preview')}
+            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors ${
+              activeTab === 'preview'
+                ? 'bg-indigo-600 text-white'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Globe className="w-3.5 h-3.5" /> پیش‌نمایش چندهدفه (Web / Bot / MCP)
+          </button>
         </div>
       </div>
 
@@ -552,33 +551,12 @@ export const StudioRunnerPanel: React.FC<StudioRunnerPanelProps> = ({
           )}
         </div>
       ) : (
-        <div className="p-4 space-y-3">
-          {htmlFiles.length > 1 && (
-            <div className="flex items-center gap-2">
-              <span className="text-[11.5px] font-semibold text-[var(--text-secondary)]">فایل HTML:</span>
-              <select
-                value={effectiveHtml}
-                onChange={(e) => setSelectedHtml(e.target.value)}
-                dir="ltr"
-                className="kl-input !h-8 !w-auto font-mono text-[11.5px]"
-              >
-                {htmlFiles.map((h) => (
-                  <option key={h} value={h}>
-                    {h}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          <div className="rounded-xl overflow-hidden border border-[var(--border-hairline)] bg-white">
-            <iframe
-              title={`Web Preview: ${effectiveHtml}`}
-              sandbox="allow-scripts"
-              srcDoc={previewHtmlDoc}
-              className="w-full h-[460px] border-0 bg-white"
-            />
-          </div>
-        </div>
+        <MultiTargetPreview
+          previewHtmlDoc={previewHtmlDoc}
+          effectiveHtml={effectiveHtml}
+          htmlFiles={htmlFiles}
+          onSelectHtml={setSelectedHtml}
+        />
       )}
     </div>
   );

@@ -1,0 +1,25 @@
+services:
+  konklancer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: konklancer-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    volumes:
+      - konklancer_data:/app/scanner/out
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  konklancer_data:
