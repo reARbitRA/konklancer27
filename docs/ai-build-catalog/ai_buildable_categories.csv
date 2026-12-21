@@ -1,0 +1,101 @@
+id,category_fa,category_en,subcategory_fa,item_fa,item_en,build_difficulty,supported_by_gemini_build,supported_by_other_builders,notes_fa
+1,وب‌سایت و فرانت‌اند,Web & Frontend,سایت معرفی,لندینگ پیج استارتاپ و محصول,Startup Landing Page,ساده,بله,بله,پشتیبانی کامل در تمام سازنده‌های هوش مصنوعی
+2,وب‌سایت و فرانت‌اند,Web & Frontend,سایت معرفی,پورتفولیو شخصی و رزومه تعاملی,Interactive Portfolio & Resume,ساده,بله,بله,سریع و آماده دیپلوی
+3,وب‌سایت و فرانت‌اند,Web & Frontend,سایت معرفی,سایت شرکتی چندصفحه‌ای,Multi-page Corporate Website,ساده,بله,بله,نیاز به مدیریت محتوای واقعی در پروژه‌های بزرگ
+4,وب‌سایت و فرانت‌اند,Web & Frontend,سایت معرفی,میکروسایت کمپین و رویداد,Event & Campaign Microsite,ساده,بله,بله,مناسب معرفی سریع
+5,وب‌سایت و فرانت‌اند,Web & Frontend,محتوا و رسانه,وبلاگ و مجله آنلاین,Blog & Online Magazine,متوسط,بله,بله,در صورت اتصال به CMS واقعی قدرتمندتر می‌شود
+6,وب‌سایت و فرانت‌اند,Web & Frontend,محتوا و رسانه,سایت مستندات فنی,Technical Documentation Site,متوسط,بله,بله,قابلیت جستجو و ساختار درختی
+7,وب‌سایت و فرانت‌اند,Web & Frontend,محتوا و رسانه,دایرکتوری و لیستینگ منابع,Directory & Resource Listing,متوسط,بله,بله,فیلتر و دسته‌بندی پیشرفته
+8,وب‌سایت و فرانت‌اند,Web & Frontend,فروشگاه,فروشگاه اینترنتی تک‌فروشنده,Single-vendor E-commerce Store,متوسط,بله,بله,اتصال به درگاه پرداخت واقعی نیاز به تنظیمات دستی دارد
+9,وب‌سایت و فرانت‌اند,Web & Frontend,فروشگاه,مارکت‌پلیس چندفروشنده,Multi-vendor Marketplace,پیشرفته,جزئی,جزئی,نیاز به تسویه حساب و مدیریت نقش‌های پیچیده
+10,وب‌سایت و فرانت‌اند,Web & Frontend,فروشگاه,سایت اشتراکی و فروش دوره,Subscription & Course Platform,پیشرفته,جزئی,بله,در Bolt و Lovable با Supabase بهتر پشتیبانی می‌شود
+11,وب‌سایت و فرانت‌اند,Web & Frontend,فروشگاه,صفحه مقایسه قیمت و پلن,Pricing & Comparison Page,ساده,بله,بله,ساده و پرکاربرد
+12,وب‌سایت و فرانت‌اند,Web & Frontend,رابط کاربری,دیزاین سیستم و کتابخانه کامپوننت,Design System & Component Library,متوسط,جزئی,بله,در v0 بسیار قوی است
+13,وب‌سایت و فرانت‌اند,Web & Frontend,رابط کاربری,تمپلیت ایمیل واکنش‌گرا,Responsive Email Templates,ساده,جزئی,جزئی,معمولاً سازنده‌ها بهینه‌سازی کلاینت‌های ایمیل را نادیده می‌گیرند
+14,وب‌سایت و فرانت‌اند,Web & Frontend,رابط کاربری,صفحات تعاملی RTL و چندزبانه کامل,Full RTL & i18n Web App,متوسط,جزئی,جزئی,نیاز به پرامپت دقیق برای چیدمان راست‌به‌چپ
+15,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,تحلیل و گزارش,داشبورد KPI و تحلیلی,KPI & Analytics Dashboard,متوسط,بله,بله,نمودارها و فیلترها به‌خوبی ساخته می‌شوند
+16,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,تحلیل و گزارش,داشبورد مانیتورینگ لحظه‌ای,Real-time Monitoring Dashboard,پیشرفته,جزئی,جزئی,نیاز به WebSocket یا استریم واقعی
+17,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,سیستم CRM مدیریت مشتریان,CRM System,متوسط,بله,بله,مدیریت سرنخ و پایپلاین فروش
+18,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,سیستم مدیریت پروژه و تسک (Kanban),Project & Task Manager (Kanban),متوسط,بله,بله,پشتیبانی عالی از درگ‌اند‌دراپ
+19,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,نرم‌افزار صدور فاکتور و حسابداری ساده,Invoicing & Simple Accounting,متوسط,بله,بله,نسخه‌های مالیاتی و قانونی واقعی هنوز کامل تولید نمی‌شوند
+20,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,سیستم انبارداری و موجودی,Inventory Management System,متوسط,بله,بله,برای بارکدخوان واقعی نیاز به تنظیمات تکمیلی دارد
+21,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,سیستم نوبت‌دهی و رزرواسیون,Booking & Scheduling System,متوسط,بله,بله,تقویم و انتخاب زمان
+22,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,پنل منابع انسانی و حضورغیاب,HR & Attendance Panel,پیشرفته,جزئی,جزئی,قوانین حقوق و دستمزد پیچیده است
+23,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,سیستم تیکتینگ و پشتیبانی,Helpdesk & Ticketing System,متوسط,بله,بله,مدیریت وضعیت و پاسخ‌دهی
+24,داشبورد و سیستم‌های اداری,Dashboards & Business Apps,مدیریت کسب‌وکار,سیستم ERP سازمانی,Enterprise ERP System,سازمانی,خیر,خیر,بسیار بزرگ و نیازمند معماری ماژولار و حسابرسی دقیق
+25,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,مکالمه و دستیار,چت‌بات عمومی و تخصصی,Specialized AI Chatbot,متوسط,بله,بله,نقطه قوت اصلی Build with Gemini
+26,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,مکالمه و دستیار,دستیار RAG روی فایل‌ها و اسناد,RAG Document Assistant,پیشرفته,جزئی,جزئی,اتصال به Vector DB واقعی معمولاً دستی است
+27,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,مکالمه و دستیار,دستیار صوتی بلادرنگ,Real-time Voice Assistant,پیشرفته,جزئی,خیر,Gemini Live API قابل اتصال است ولی خروجی کامل پیچیده است
+28,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تولید محتوا,تولیدکننده مقاله و بلاگ,Article & Blog Generator,ساده,بله,بله,پشتیبانی کامل
+29,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تولید محتوا,ابزار کپی‌رایتینگ تبلیغاتی,Ad Copywriting Tool,ساده,بله,بله,پشتیبانی کامل
+30,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تولید محتوا,تولیدکننده سناریو و اسکریپت ویدیو,Video Script Generator,ساده,بله,بله,پشتیبانی کامل
+31,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تولید محتوا,تولیدکننده ایمیل و پیام فروش,Sales Email Generator,ساده,بله,بله,پشتیبانی کامل
+32,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تحلیل و پردازش متن,خلاصه‌ساز مقاله و PDF,PDF & Article Summarizer,متوسط,بله,بله,پشتیبانی خوب
+33,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تحلیل و پردازش متن,تحلیلگر قرارداد و اسناد حقوقی,Contract & Legal Analyzer,پیشرفته,جزئی,جزئی,نیاز به دقت و اعتبارسنجی حقوقی
+34,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تحلیل و پردازش متن,ابزار ترجمه و بازنویسی چندلحن,Tone-aware Translator & Rewriter,ساده,بله,بله,پشتیبانی کامل
+35,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,تحلیل و پردازش متن,ابزار تحلیل احساسات و نظرات,Sentiment Analysis Dashboard,متوسط,بله,بله,قابل ساخت با API مدل‌های زبانی
+36,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,چندرسانه‌ای,ابزار تحلیل تصویر و OCR,Image Analyzer & OCR App,متوسط,بله,جزئی,Gemini در این بخش بسیار قوی است
+37,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,چندرسانه‌ای,تولید و ویرایش تصویر با AI,AI Image Generator & Editor,متوسط,بله,جزئی,نیاز به کلید API مناسب
+38,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,چندرسانه‌ای,تبدیل صدا به متن و زیرنویس,Speech-to-Text & Subtitle Tool,متوسط,بله,جزئی,پردازش فایل‌های بزرگ صوتی محدودیت دارد
+39,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,چندرسانه‌ای,تبدیل متن به صدا و پادکست‌ساز,Text-to-Speech & Podcast Studio,متوسط,جزئی,جزئی,در اکثر سازنده‌های وب به صورت پیش‌فرض کامل نیست
+40,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,چندرسانه‌ای,تحلیلگر ویدیو و خلاصه جلسات,Video Analyzer & Meeting Summarizer,پیشرفته,جزئی,خیر,نیاز به پردازش فریم و استریم طولانی
+41,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,ایجنت و اتوماسیون,ایجنت تحقیق و جمع‌آوری داده,Research & Data Agent,پیشرفته,جزئی,جزئی,در مرورگر محدودیت CORS و اجرا دارد
+42,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,ایجنت و اتوماسیون,ایجنت چندعاملی (Multi-Agent System),Multi-Agent Orchestration System,سازمانی,خیر,خیر,سازنده‌های فعلی فقط یک ایجنت ساده می‌سازند
+43,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,ایجنت و اتوماسیون,سیستم ارزیابی و امتیازدهی خودکار (LLM Evals),LLM Evaluation Harness,پیشرفته,خیر,خیر,معمولاً در سایت‌های Build نادیده گرفته می‌شود
+44,اپلیکیشن‌های هوش مصنوعی,AI-Powered Applications,آموزش مدل,پایپلاین فاین‌تیون مدل (LoRA/QLoRA),Model Fine-tuning Pipeline,سازمانی,خیر,خیر,نیاز به GPU و محیط پایتون مستقل
+45,اپلیکیشن‌های موبایل,Mobile Applications,وب‌اپ قابل نصب,PWA آفلاین‌محور,Offline-first PWA,متوسط,جزئی,جزئی,Service Worker و کش آفلاین معمولاً ناقص تولید می‌شود
+46,اپلیکیشن‌های موبایل,Mobile Applications,هیبریدی,اپ اندروید/iOS با Capacitor,Capacitor Hybrid App (APK/IPA),پیشرفته,خیر,جزئی,مثل پروژه konklancer که نیاز به Gradle/Xcode دارد
+47,اپلیکیشن‌های موبایل,Mobile Applications,هیبریدی,اپ با React Native / Expo,React Native / Expo Mobile App,پیشرفته,خیر,جزئی,خروجی نیتیو استورها در Build with Gemini پشتیبانی نمی‌شود
+48,اپلیکیشن‌های موبایل,Mobile Applications,نیتیو,اپ اندروید نیتیو (Kotlin/Compose),Native Android App (Kotlin),پیشرفته,خیر,خیر,سایت‌های Build روی وب تمرکز دارند
+49,اپلیکیشن‌های موبایل,Mobile Applications,نیتیو,اپ iOS نیتیو (SwiftUI),Native iOS App (SwiftUI),پیشرفته,خیر,خیر,نیاز به macOS و Xcode
+50,اپلیکیشن‌های موبایل,Mobile Applications,کراس‌پلتفرم,اپ Flutter,Flutter Cross-platform App,پیشرفته,خیر,خیر,معمولاً خارج از پیش‌نمایش مرورگر است
+51,اپلیکیشن‌های دسکتاپ,Desktop Applications,کراس‌پلتفرم,اپ دسکتاپ Electron,Electron Desktop App,پیشرفته,خیر,خیر,نیاز به بیلد باینری و دسترسی به سیستم‌عامل
+52,اپلیکیشن‌های دسکتاپ,Desktop Applications,کراس‌پلتفرم,اپ سبک Tauri (Rust + Web),Tauri Desktop App,پیشرفته,خیر,خیر,نیازمند کامپایلر Rust
+53,اپلیکیشن‌های دسکتاپ,Desktop Applications,نیتیو,اپلیکیشن دسکتاپ Python (PyQt/Tkinter),Python Desktop GUI App,متوسط,خیر,خیر,خروجی اجرایی در مرورگر ندارد
+54,اپلیکیشن‌های دسکتاپ,Desktop Applications,نیتیو,نرم‌افزار نیتیو ویندوز/مک/لینوکس,Native OS App (C#/Swift/C++),سازمانی,خیر,خیر,کاملاً خارج از محدوده سازنده‌های وب
+55,افزونه‌ها و پلاگین‌ها,Extensions & Plugins,مرورگر,افزونه کروم و اج (Chrome Extension),Chrome/Edge Browser Extension,متوسط,خیر,جزئی,قابل ساخت با AI ولی پیش‌نمایش مستقیم در سایت‌های Build ندارد
+56,افزونه‌ها و پلاگین‌ها,Extensions & Plugins,ابزار توسعه,افزونه VS Code,VS Code Extension,متوسط,خیر,خیر,نیاز به تست در محیط IDE
+57,افزونه‌ها و پلاگین‌ها,Extensions & Plugins,طراحی,پلاگین Figma,Figma Plugin,متوسط,خیر,خیر,نیاز به محیط Figma
+58,افزونه‌ها و پلاگین‌ها,Extensions & Plugins,سیستم مدیریت محتوا,پلاگین وردپرس و ووکامرس,WordPress / WooCommerce Plugin,متوسط,خیر,خیر,اکثر سازنده‌ها PHP اجرا نمی‌کنند
+59,افزونه‌ها و پلاگین‌ها,Extensions & Plugins,فروشگاهی,اپلیکیشن Shopify,Shopify App,پیشرفته,خیر,خیر,نیاز به OAuth و API واقعی فروشگاه
+60,افزونه‌ها و پلاگین‌ها,Extensions & Plugins,ابزار کاری,افزونه Notion / Slack / Google Workspace,Workspace Add-on / Plugin,متوسط,خیر,خیر,نیاز به احراز هویت و تایید پلتفرم
+61,بک‌اند، API و داده,Backend, API & Data,سرویس وب,REST API با Node.js/Express/FastAPI,REST API Service,متوسط,جزئی,بله,در Build with Gemini تمرکز بیشتر روی UI است
+62,بک‌اند، API و داده,Backend, API & Data,سرویس GraphQL / gRPC,GraphQL / gRPC Service,پیشرفته,خیر,جزئی,به‌ندرت به شکل کامل تولید می‌شود
+63,بک‌اند، API و داده,Backend, API & Data,معماری میکروسرویس چندسرویسه,Microservices Architecture,سازمانی,خیر,خیر,نیاز به Docker و orchestration
+64,بک‌اند، API و داده,Backend, API & Data,موتور اسکرپینگ و کرالر وب,Web Scraper & Crawler,متوسط,خیر,خیر,به دلیل محدودیت شبکه و CORS در مرورگر
+65,بک‌اند، API و داده,Backend, API & Data,پایپلاین ETL و مهندسی داده,ETL & Data Pipeline,پیشرفته,خیر,خیر,نیاز به زمان‌بندی و اتصال مستقیم به دیتابیس‌ها
+66,بک‌اند، API و داده,Backend, API & Data,سرور MCP برای اتصال ابزارها به AI,MCP Server,پیشرفته,خیر,خیر,تازه و بسیار پرپتانسیل ولی در سازنده‌های وب نیست
+67,بات‌ها و اتوماسیون,Bots & Automation,پیام‌رسان,بات تلگرام,Telegram Bot,متوسط,خیر,خیر,نیاز به توکن واقعی و webhook/polling
+68,بات‌ها و اتوماسیون,Bots & Automation,پیام‌رسان,بات دیسکورد و اسلک,Discord & Slack Bot,متوسط,خیر,خیر,نیاز به سرور پس‌زمینه
+69,بات‌ها و اتوماسیون,Bots & Automation,پیام‌رسان,بات واتساپ تجاری,WhatsApp Business Bot,پیشرفته,خیر,خیر,نیاز به تاییدیه متا و webhook
+70,بات‌ها و اتوماسیون,Bots & Automation,اتوماسیون,ورک‌فلوهای n8n / Make / Zapier,Workflow Automation Blueprints,متوسط,خیر,خیر,خروجی JSON قابل ایمپورت معمولاً تولید نمی‌شود
+71,بات‌ها و اتوماسیون,Bots & Automation,اتوماسیون,اسکریپت کرون و زمان‌بندی‌شده,Scheduled Cron Job / Worker,متوسط,خیر,خیر,نیاز به اجرای پس‌زمینه
+72,بات‌ها و اتوماسیون,Bots & Automation,اتوماسیون,اتوماسیون مرورگر (Playwright/Puppeteer),Browser Automation Script,پیشرفته,خیر,خیر,نیاز به Chromium هدلس
+73,ابزارهای برنامه‌نویسان و DevOps,Developer Tools & DevOps,خط فرمان,ابزار CLI حرفه‌ای,CLI Developer Tool,متوسط,خیر,خیر,محیط ترمینال دارد نه UI وب
+74,ابزارهای برنامه‌نویسان و DevOps,Developer Tools & DevOps,زیرساخت,پیکربندی Docker و Docker Compose,Docker & Compose Setup,متوسط,خیر,جزئی,تولید فایل ممکن است ولی اجرا و تست نه
+75,ابزارهای برنامه‌نویسان و DevOps,Developer Tools & DevOps,زیرساخت,زیرساخت به صورت کد (Terraform/K8s),Infrastructure as Code (Terraform/K8s),سازمانی,خیر,خیر,نیاز به کلود واقعی و اعتبارسنجی امنیتی
+76,ابزارهای برنامه‌نویسان و DevOps,Developer Tools & DevOps,زیرساخت,پایپلاین CI/CD (GitHub Actions),CI/CD Pipeline Workflows,متوسط,خیر,خیر,با کدنویسی مستقیم ممکن است
+77,ابزارهای برنامه‌نویسان و DevOps,Developer Tools & DevOps,تست و امنیت,تست‌های خودکار E2E و واحد,Automated Unit & E2E Tests,متوسط,خیر,جزئی,سازنده‌های UI معمولاً تست نمی‌سازند
+78,بازی و گرافیک تعاملی,Games & Interactive Graphics,دوبعدی,بازی HTML5 Canvas و آرکید,2D HTML5 Canvas Game,متوسط,بله,بله,پشتیبانی عالی
+79,بازی و گرافیک تعاملی,Games & Interactive Graphics,دوبعدی,پازل و بازی فکری تحت وب,Web Puzzle & Trivia Game,ساده,بله,بله,پشتیبانی عالی
+80,بازی و گرافیک تعاملی,Games & Interactive Graphics,سه‌بعدی,صحنه و شبیه‌ساز Three.js / WebGL,3D Three.js / WebGL Experience,پیشرفته,بله,بله,نتایج خوب برای دموهای تعاملی
+81,بازی و گرافیک تعاملی,Games & Interactive Graphics,سه‌بعدی,بازی با موتور Unity / Godot / Unreal,Unity / Godot / Unreal Game,سازمانی,خیر,خیر,خارج از محیط وب
+82,بازی و گرافیک تعاملی,Games & Interactive Graphics,چندنفره,بازی آنلاین چندنفره بلادرنگ,Multiplayer Real-time Game,پیشرفته,جزئی,جزئی,نیاز به سرور بازی و همگام‌سازی
+83,بازی و گرافیک تعاملی,Games & Interactive Graphics,واقعیت مجازی/افزوده,تجربه AR / VR تحت وب (WebXR),WebXR AR/VR Experience,پیشرفته,جزئی,خیر,نیاز به دستگاه و مجوزهای سخت‌افزاری
+84,سخت‌افزار و IoT,Hardware & IoT,امبدد,فریمور Arduino و ESP32,Arduino / ESP32 Firmware,پیشرفته,خیر,خیر,نیاز به کامپایل و سخت‌افزار واقعی
+85,سخت‌افزار و IoT,Hardware & IoT,امبدد,اسکریپت Raspberry Pi و اتوماسیون خانگی,Raspberry Pi & Home Automation,پیشرفته,خیر,خیر,نیاز به سخت‌افزار محلی
+86,سخت‌افزار و IoT,Hardware & IoT,رباتیک,کد کنترل ربات و ROS2,Robotics & ROS2 Software,سازمانی,خیر,خیر,خارج از محیط مرورگر
+87,محتوای دیجیتال و اسناد,Digital Media & Documents,اسناد,گزارش‌ساز و تولید PDF حرفه‌ای,Automated PDF Report Generator,متوسط,جزئی,جزئی,چیدمان دقیق فارسی/RTL در PDF سخت است
+88,محتوای دیجیتال و اسناد,Digital Media & Documents,اسناد,ارائه و اسلایدشو تعاملی (Deck),Interactive Pitch Deck,ساده,بله,بله,پشتیبانی خوب
+89,محتوای دیجیتال و اسناد,Digital Media & Documents,اسناد,تولیدکننده فایل اکسل/CSV با فرمول,Excel/CSV Formula Generator,متوسط,جزئی,جزئی,معمولاً فقط نمایش جدولی می‌سازند
+90,محتوای دیجیتال و اسناد,Digital Media & Documents,رسانه,تدوین ویدیو برنامه‌محور (Remotion/FFmpeg),Programmatic Video Pipeline,پیشرفته,خیر,خیر,نیاز به FFmpeg یا رندر سمت سرور
+91,بلاکچین و وب۳,Blockchain & Web3,قرارداد هوشمند,قرارداد هوشمند Solidity/Rust,Smart Contract (Solidity/Rust),پیشرفته,خیر,خیر,نیاز به حسابرسی امنیتی و شبکه تست
+92,بلاکچین و وب۳,Blockchain & Web3,اپ غیرمتمرکز,رابط کاربری dApp و اتصال کیف‌پول,dApp Frontend & Wallet Connect,پیشرفته,جزئی,جزئی,تولید UI ممکن است ولی امنیت تراکنش دستی است
+93,سیستم‌های لوکال‌فرست و آفلاین,Local-first & Offline,حریم خصوصی,اپ رمزنگاری‌شده آفلاین (Zero-Knowledge),Zero-Knowledge Encrypted App,پیشرفته,خیر,خیر,سازنده‌ها معمولاً امنیت پیشرفته پیاده‌سازی نمی‌کنند
+94,سیستم‌های لوکال‌فرست و آفلاین,Local-first & Offline,داده محلی,اپ با SQLite/IndexedDB و همگام‌سازی,Local-first Sync App (CRDT),پیشرفته,خیر,خیر,بسیار کاربردی ولی در سازنده‌ها غایب است
+95,پکیج‌ها و خروجی‌های نهایی,Build & Packaging Targets,وب,باندل استاتیک وب (dist/),Static Web Bundle (dist/),ساده,بله,بله,خروجی استاندارد
+96,پکیج‌ها و خروجی‌های نهایی,Build & Packaging Targets,وب,فایل HTML مستقل تک‌فایل,Standalone Single-file HTML,ساده,جزئی,جزئی,در همین پروژه با build:html موجود است
+97,پکیج‌ها و خروجی‌های نهایی,Build & Packaging Targets,موبایل,خروجی نصبی اندروید (APK / AAB),Android APK / AAB Package,پیشرفته,خیر,خیر,نیاز به زنجیره بیلد Android SDK/Gradle
+98,پکیج‌ها و خروجی‌های نهایی,Build & Packaging Targets,دسکتاپ,فایل نصبی ویندوز/مک (EXE/DMG/AppImage),Desktop Installer (EXE/DMG),پیشرفته,خیر,خیر,نیاز به ابزارهای پکیجینگ سیستم‌عامل
+99,پکیج‌ها و خروجی‌های نهایی,Build & Packaging Targets,کانتینر,ایمیج آماده Docker,Docker Container Image,متوسط,خیر,خیر,نیاز به محیط اجرای کانتینر
+100,پکیج‌ها و خروجی‌های نهایی,Build & Packaging Targets,کتابخانه,پکیج قابل انتشار npm / PyPI,Publishable npm / PyPI Package,متوسط,خیر,خیر,نیاز به پیکربندی بیلد و انتشار رجیستری

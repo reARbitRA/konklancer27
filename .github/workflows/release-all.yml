@@ -1,0 +1,56 @@
+name: Release Multi-Target Package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all targets
+        run: npm run build:all
+
+      - name: Zip Manifest V3 extension
+        run: |
+          cd release/extension
+          zip -r ../konklancer-extension-mv3.zip .
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: konklancer-release-bundle
+          path: |
+            release/KonkLancer-Tablet-App-v3.html
+            release/zip/KonkLancer-Tablet-App-v3.zip
+            release/zip/KonkLancer-Tablet-App-v3.sha256
+            release/konklancer-extension-mv3.zip
+            release/build-manifest.json
+          retention-days: 30
+
+      - name: Attach to GitHub Release (on tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/KonkLancer-Tablet-App-v3.html
+            release/zip/KonkLancer-Tablet-App-v3.zip
+            release/zip/KonkLancer-Tablet-App-v3.sha256
+            release/konklancer-extension-mv3.zip
+            release/build-manifest.json

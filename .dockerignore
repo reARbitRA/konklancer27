@@ -1,0 +1,14 @@
+node_modules
+dist
+release
+.git
+.env
+.env.*
+!.env.example
+android/build
+android/app/build
+.cache
+.playwright-cli
+*.log
+__pycache__
+.pytest_cache
