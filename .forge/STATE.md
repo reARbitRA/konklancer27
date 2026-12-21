@@ -35,3 +35,10 @@ The first feature push triggered the repository's Android workflow and updated `
 
 ## Latest session checkpoint
 T-008 is implemented, verified, documented, and moved to DONE. The feature commit restores direct user-configured provider access with a Settings security disclosure; provider credentials remain device-entered. T-006/SPEC-006 stay paused and unchanged. T-009/SPEC-009 stay unimplemented and draft/open pending the owner's UI-spec revision. No live provider key, inference, Supabase deployment, or Vercel deployment was used for this work.
+
+## 2026-12-21 · T-010 · reliable Node and Android CI builds
+- SPEC-011 approved and implemented on `feat/T-010-reliable-ci-builds`; PR #3 is OPEN against `main`.
+- Commit `7d59080` adds the root npm lockfile, aligns npm install flags across CI/APK/release workflows, fixes missing preview icons and target union types, and updates README setup.
+- Local verification passed: clean npm install, lint, 189 tests, web build, five-target `build:all`, DOM smoke 102/102, Capacitor sync, and diff check.
+- Hosted production run `50878788053` succeeded and uploaded a valid 3,723,922-byte signed APK. Debug run `50878790269` succeeded and uploaded a valid 4,662,206-byte APK. Multi-target package run `50878811711` succeeded. Stable APK publishing was skipped on the feature branch.
+- GitHub push and PR events returned `action_required` without jobs; manual APK/release workflow_dispatch runs passed. CI workflow has no workflow_dispatch trigger; equivalent checks passed locally and APK hosted lint/build passed.
