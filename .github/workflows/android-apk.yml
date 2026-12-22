@@ -77,6 +77,7 @@ jobs:
           set -o pipefail
           ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee ../gradle-build.log
           cp app/build/outputs/apk/release/app-release.apk ../KonkLancer-Studio.apk
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --verbose --print-certs ../KonkLancer-Studio.apk
           ls -lh ../KonkLancer-Studio.apk
 
       - name: Report Gradle diagnostic tail on failure
