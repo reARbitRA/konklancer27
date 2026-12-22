@@ -577,7 +577,7 @@ export async function fetchHtmlSmart(targetUrl: string): Promise<string> {
  * فید معتبر سرور (Express) را می‌خواند. اگر اپ به‌صورت آفلاین/فایل اجرا شود یا
  * سرور در دسترس نباشد، بی‌صدا به فید ابری/محلی برمی‌گردد.
  */
-async function readServerFeedJobs(timeoutMs = 5000): Promise<{ jobs: FreelanceJob[]; scannedAt: string | null; total: number } | null> {
+async function readServerFeedJobs(timeoutMs = 12000): Promise<{ jobs: FreelanceJob[]; scannedAt: string | null; total: number } | null> {
   if (typeof fetch !== 'function') return null;
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;

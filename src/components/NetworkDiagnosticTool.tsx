@@ -56,6 +56,7 @@ interface NetworkDiagnosticToolProps {
 type TransportMode = 'dual' | 'browser' | 'server';
 
 const PRESET_LIST: Array<{ id: LLMProviderId; label: string; endpoint: string; model: string }> = [
+  { id: 'arena', label: 'Arena.ai', endpoint: 'https://api.arena.ai/v1', model: 'arena-auto' },
   { id: 'openrouter', label: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1', model: 'openrouter/free' },
   { id: 'groq', label: 'Groq', endpoint: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile' },
   { id: 'gemini', label: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-4-hydrogen' },
@@ -182,7 +183,25 @@ export const NetworkDiagnosticTool: React.FC<NetworkDiagnosticToolProps> = ({
               runJsonTest,
             }),
           });
-          const data = (await res.json()) as ClientDiagnosticReport;
+          const rawData = (await res.json().catch(() => ({}))) as Partial<ClientDiagnosticReport> & { error?: string };
+          const data: ClientDiagnosticReport = {
+            ok: Boolean(rawData.ok),
+            transport: 'server_relay',
+            detectedProvider: rawData.detectedProvider || effectiveProvider,
+            resolvedEndpoint: rawData.resolvedEndpoint || endpoint.trim(),
+            resolvedModel: rawData.resolvedModel || model.trim(),
+            totalLatencyMs: typeof rawData.totalLatencyMs === 'number' ? rawData.totalLatencyMs : 0,
+            discoveredModelsCount: typeof rawData.discoveredModelsCount === 'number' ? rawData.discoveredModelsCount : 0,
+            freeModelsCount: typeof rawData.freeModelsCount === 'number' ? rawData.freeModelsCount : 0,
+            sampleModels: Array.isArray(rawData.sampleModels) ? rawData.sampleModels : [],
+            replyPreview: rawData.replyPreview,
+            resolvedIps: Array.isArray(rawData.resolvedIps) ? rawData.resolvedIps : undefined,
+            ssrfBlocked: rawData.ssrfBlocked,
+            diagnosisCode: rawData.diagnosisCode || (rawData.ok ? 'HEALTHY' : 'NETWORK_ERROR'),
+            diagnosisSummary: rawData.diagnosisSummary || rawData.error || `پاسخ HTTP ${res.status} از سرور دریافت شد.`,
+            remediation: Array.isArray(rawData.remediation) ? rawData.remediation : [],
+            steps: Array.isArray(rawData.steps) ? rawData.steps : [],
+          };
           setServerReport(data);
           if (!model.trim() && data.resolvedModel) {
             setModel(data.resolvedModel);
@@ -239,15 +258,16 @@ export const NetworkDiagnosticTool: React.FC<NetworkDiagnosticToolProps> = ({
   const handleSaveToVault = () => {
     const resolvedProv = ((primaryReport?.detectedProvider ||
       detectProviderClient(endpoint, provider === 'auto' ? undefined : provider, apiKey)) as LLMProviderId) || 'custom';
-    const validProviders: LLMProviderId[] = ['openrouter', 'gemini', 'groq', 'openai', 'ollama', 'custom'];
+    const validProviders: LLMProviderId[] = ['arena', 'openrouter', 'gemini', 'groq', 'openai', 'ollama', 'custom'];
     const safeProv: LLMProviderId = validProviders.includes(resolvedProv) ? resolvedProv : 'custom';
     const defs = PROVIDER_DEFAULTS_MAP[safeProv] || PROVIDER_DEFAULTS_MAP.custom;
+    const isOvhKeyless = endpoint.toLowerCase().includes('oai.endpoints.kepler.ai.cloud.ovh.net');
 
     onSaveEndpointToVault({
       label: initialTarget?.label || `${defs.label} (تاییدشده)`,
       provider: safeProv,
       endpoint: primaryReport?.resolvedEndpoint || endpoint.trim() || defs.endpoint,
-      apiKey: apiKey.trim() || (safeProv === 'ollama' ? 'ollama' : ''),
+      apiKey: apiKey.trim() || (safeProv === 'ollama' ? 'ollama' : isOvhKeyless ? 'no-key' : ''),
       selectedModel: model.trim() || primaryReport?.resolvedModel || defs.defaultModel,
       availableModels: discoveredModels,
       lastPingMs: primaryReport?.totalLatencyMs,
@@ -520,6 +540,7 @@ export const NetworkDiagnosticTool: React.FC<NetworkDiagnosticToolProps> = ({
               className="kl-select text-xs"
             >
               <option value="auto">تشخیص خودکار از URL و کلید</option>
+              <option value="arena">Arena.ai API</option>
               <option value="custom">OpenAI-Compatible (Custom / DeepSeek / Together / vLLM)</option>
               <option value="openrouter">OpenRouter</option>
               <option value="groq">Groq Cloud</option>
@@ -695,7 +716,7 @@ export const NetworkDiagnosticTool: React.FC<NetworkDiagnosticToolProps> = ({
             <button
               type="button"
               onClick={handleSaveToVault}
-              disabled={!endpoint.trim() || (!apiKey.trim() && provider !== 'ollama')}
+              disabled={!endpoint.trim() || (!apiKey.trim() && provider !== 'ollama' && !endpoint.toLowerCase().includes('ovh.net'))}
               className="kl-btn kl-btn--mint kl-btn--sm"
             >
               {savedToVaultFlash ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}

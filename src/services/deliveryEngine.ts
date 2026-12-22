@@ -382,6 +382,148 @@ Rules:
   return { updatedContent: unwrapRefinedFileContent(res.text, params.fileName), model: res.model };
 }
 
+export type StudioEditScope = 'active' | 'selected' | 'project';
+
+export interface ScopedRefineResult {
+  proposedFiles: Record<string, string>;
+  allowedPaths?: string[];
+  changedPaths: string[];
+  summary: string;
+  model: string;
+}
+
+/**
+ * Generates proposed changes scoped to the active file, a chosen set of files,
+ * or the whole project. Always returns a proposal map for diff review — never
+ * mutates the caller's live file map directly.
+ */
+export async function refineProjectWithScope(params: {
+  job: FreelanceJob;
+  files: Record<string, string>;
+  scope: StudioEditScope;
+  activeFile: string;
+  selectedPaths?: string[];
+  instruction: string;
+  signal?: AbortSignal;
+}): Promise<ScopedRefineResult> {
+  const instruction = params.instruction.trim();
+  if (!instruction) {
+    throw new Error('دستور تغییر خالی است.');
+  }
+
+  if (params.scope === 'active') {
+    const current = params.files[params.activeFile] ?? '';
+    const single = await refineSingleDeliverableFile({
+      job: params.job,
+      fileName: params.activeFile,
+      currentContent: current,
+      instruction,
+    });
+    const proposedFiles: Record<string, string> = {
+      [params.activeFile]: single.updatedContent,
+    };
+    return {
+      proposedFiles,
+      allowedPaths: [params.activeFile],
+      changedPaths: single.updatedContent !== current ? [params.activeFile] : [],
+      summary: `پیشنهاد تغییر روی فایل «${params.activeFile}»`,
+      model: single.model,
+    };
+  }
+
+  const allPaths = Object.keys(params.files).sort();
+  const targetPaths =
+    params.scope === 'selected'
+      ? (params.selectedPaths || []).filter((p) => Object.prototype.hasOwnProperty.call(params.files, p))
+      : allPaths;
+
+  if (params.scope === 'selected' && targetPaths.length === 0) {
+    throw new Error('حداقل یک فایل را برای ویرایش محدود انتخاب کنید.');
+  }
+
+  const targetSet = new Set(targetPaths);
+  const fileIndex = allPaths.map((p) => `- ${p}${targetSet.has(p) ? ' [IN SCOPE]' : ''}`).join('\n');
+
+  const fileBlocks = targetPaths
+    .map((p) => {
+      const content = params.files[p] || '';
+      const limit = params.scope === 'selected' ? 18000 : 12000;
+      const body =
+        content.length > limit
+          ? `${content.slice(0, limit)}\n... [truncated ${content.length - limit} chars for prompt budget]`
+          : content;
+      return `### FILE: ${p}\n\`\`\`\n${body}\n\`\`\``;
+    })
+    .join('\n\n');
+
+  const scopeRule =
+    params.scope === 'selected'
+      ? `Only modify files listed as [IN SCOPE]: ${targetPaths.join(', ')}. Do NOT create or modify any other file.`
+      : 'You may modify existing files or create new files needed to fulfill the instruction cleanly.';
+
+  const planNote =
+    params.job.architecturePlan?.recommendedOptionId
+      ? `Approved architecture option: ${params.job.architecturePlan.recommendedOptionId}`
+      : '';
+
+  const prompt = `Role: Principal Software Engineer.
+Apply the user's requested change accurately across the allowed project files.
+
+Project: ${params.job.title}
+${planNote}
+Edit Scope: ${params.scope}
+User Instruction: ${instruction}
+
+Project File Index:
+${fileIndex}
+
+In-Scope File Contents:
+${fileBlocks}
+
+Rules:
+1. ${scopeRule}
+2. Emit ONLY the files that actually change (or need to be created), each in FULL from first line to last line. Never use "// rest of code", "...", or "# TODO".
+3. Start with a concise 1-line Persian summary:
+CHANGE_SUMMARY: [خلاصه کوتاه تغییرات]
+4. Output each changed file in this provider-neutral format:
+
+### FILE: path/to/file.ext
+\`\`\`language
+[complete file content]
+\`\`\``;
+
+  const res = await callBrowserLLM({
+    prompt,
+    json: false,
+    maxTokens: 8192,
+    temperature: 0.2,
+    signal: params.signal,
+  });
+
+  const cleaned = stripReasoningBlocks(res.text);
+  const summaryMatch = cleaned.match(/CHANGE_SUMMARY:\s*(.+)/i);
+  const extracted = extractArtifactOrJsonFiles(cleaned);
+  const proposedFiles: Record<string, string> = {};
+  const changedPaths: string[] = [];
+
+  for (const [k, v] of Object.entries(extracted)) {
+    if (!k || typeof v !== 'string' || !v.trim()) continue;
+    if (params.scope === 'selected' && !targetSet.has(k)) continue;
+    proposedFiles[k] = v;
+    if (params.files[k] !== v) changedPaths.push(k);
+  }
+
+  return {
+    proposedFiles,
+    allowedPaths: params.scope === 'selected' ? targetPaths : undefined,
+    changedPaths,
+    summary:
+      summaryMatch?.[1]?.trim() ||
+      (changedPaths.length > 0 ? `${changedPaths.length} فایل برای بررسی آماده شد.` : 'تغییری پیشنهاد نشد.'),
+    model: res.model,
+  };
+}
+
 export interface AutoDebugRunContext {
   mode: string;
   command?: string;

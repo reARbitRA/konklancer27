@@ -186,3 +186,229 @@ test('runClientEndpointDiagnostic distinguishes healthy endpoints and CORS/netwo
   }
 });
 
+test('browserLLM detects arena endpoints and omits Authorization for keyless OVHcloud calls', async () => {
+  const { detectProviderClient, resolveClientLLMConfig } = await import('../src/services/browserLLM');
+  assert.equal(detectProviderClient('https://api.arena.ai/v1', undefined, 'arena-123'), 'arena');
+  assert.equal(detectProviderClient('https://api.arena.ai/v1', 'auto', 'arena-123'), 'arena');
+  const resolvedArena = resolveClientLLMConfig({
+    provider: 'arena',
+    endpoint: 'https://openrouter.ai/api/v1',
+    apiKey: 'arena-123',
+    model: 'openrouter/free',
+  });
+  assert.equal(resolvedArena?.provider, 'arena');
+  assert.equal(resolvedArena?.endpoint, 'https://api.arena.ai/v1');
+  assert.equal(resolvedArena?.model, 'arena-auto');
+
+  const originalFetch = globalThis.fetch;
+  let capturedAuth: string | null = 'SENTINEL';
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    capturedAuth = new Headers(init?.headers).get('authorization');
+    return new Response(
+      JSON.stringify({
+        model: 'Qwen3.8-27B',
+        choices: [{ message: { content: 'ovh ok' } }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const res = await callBrowserLLM({
+      prompt: 'hi',
+      overrideConfig: {
+        endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1',
+        apiKey: '',
+        model: 'Qwen3.8-27B',
+      },
+    });
+    assert.equal(res.text, 'ovh ok');
+    assert.equal(capturedAuth, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('browserLLM transparently falls back to /api/llm/relay in browser mode on CORS Failed to fetch', async () => {
+  const originalFetch = globalThis.fetch;
+  const originalWindow = (globalThis as any).window;
+  const calls: Array<{ url: string; body?: any }> = [];
+
+  (globalThis as any).window = {
+    location: {
+      protocol: 'https:',
+      host: 'ais-dev-example.run.app',
+      hostname: 'ais-dev-example.run.app',
+    },
+    localStorage: {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    },
+  };
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    calls.push({ url, body });
+    if (url.startsWith('https://api.arena.ai/')) {
+      throw new TypeError('Failed to fetch');
+    }
+    if (url === '/api/llm/relay') {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          status: 200,
+          bodyText: JSON.stringify({
+            model: 'arena-auto',
+            choices: [{ message: { content: 'relayed ok' } }],
+          }),
+          headers: { 'content-type': 'application/json' },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    throw new Error(`Unexpected fetch URL: ${url}`);
+  }) as typeof fetch;
+
+  try {
+    const res = await callBrowserLLM({
+      prompt: 'hi',
+      overrideConfig: {
+        provider: 'arena',
+        endpoint: 'https://api.arena.ai/v1',
+        apiKey: 'arena-test-key',
+        model: 'arena-auto',
+      },
+    });
+    assert.equal(res.text, 'relayed ok');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, 'https://api.arena.ai/v1/chat/completions');
+    assert.equal(calls[1].url, '/api/llm/relay');
+    assert.equal(calls[1].body.target_url, 'https://api.arena.ai/v1/chat/completions');
+    assert.equal(calls[1].body.req_headers.Authorization, 'Bearer arena-test-key');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow === undefined) delete (globalThis as any).window;
+    else (globalThis as any).window = originalWindow;
+  }
+});
+
+test('browserLLM auto-discovers an allowed workspace chat model on HTTP 403 model not allowed', async () => {
+  const originalFetch = globalThis.fetch;
+  const seenModels: string[] = [];
+  let scanCalls = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/models')) {
+      scanCalls += 1;
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: 'text-embedding-3-small' },
+            { id: 'allowed-chat-model' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    const body = JSON.parse(String(init?.body || '{}'));
+    seenModels.push(body.model);
+    if (body.model === 'gpt-4o-mini') {
+      return new Response(
+        JSON.stringify({ error: { message: 'model not allowed for this workspace' } }),
+        { status: 403, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    return new Response(
+      JSON.stringify({
+        model: body.model,
+        choices: [{ message: { content: 'browser recovery ok' } }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    const res = await callBrowserLLM({
+      prompt: 'hi',
+      overrideConfig: {
+        provider: 'custom',
+        endpoint: 'https://api.example-proxy.com/v1',
+        apiKey: 'sk-workspace-key',
+        model: 'gpt-4o-mini',
+      },
+    });
+    assert.equal(scanCalls, 1);
+    assert.deepEqual(seenModels, ['gpt-4o-mini', 'allowed-chat-model']);
+    assert.equal(res.model, 'allowed-chat-model');
+    assert.equal(res.text, 'browser recovery ok');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('browserLLM skips response_format for Claude models and recovers from output_config.format.schema 400', async () => {
+  const originalFetch = globalThis.fetch;
+  const seenBodies: any[] = [];
+
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    seenBodies.push(JSON.parse(String(init?.body || '{}')));
+    return new Response(
+      JSON.stringify({ model: 'claude-fable-5-2', choices: [{ message: { content: '{"ok":true}' } }] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  }) as typeof fetch;
+
+  try {
+    await callBrowserLLM({
+      prompt: 'return json',
+      json: true,
+      overrideConfig: {
+        provider: 'arena',
+        endpoint: 'https://api.arena.ai/v1',
+        apiKey: 'sk-test',
+        model: 'claude-fable-5-2',
+      },
+    });
+    assert.equal(seenBodies[0].response_format, undefined);
+
+    let attempts = 0;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body || '{}'));
+      attempts += 1;
+      if (attempts === 1) {
+        assert.ok(body.response_format);
+        return new Response(
+          JSON.stringify({
+            error: { message: "output_config.format.schema: For 'object' type, 'additionalProperties' must be explicitly set to false" },
+          }),
+          { status: 400, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      assert.equal(body.response_format, undefined);
+      return new Response(
+        JSON.stringify({ model: 'custom-model', choices: [{ message: { content: '{"ok":true}' } }] }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }) as typeof fetch;
+
+    const recovered = await callBrowserLLM({
+      prompt: 'return json',
+      json: true,
+      overrideConfig: {
+        provider: 'custom',
+        endpoint: 'https://api.example-proxy.com/v1',
+        apiKey: 'sk-test',
+        model: 'custom-model',
+      },
+    });
+    assert.equal(attempts, 2);
+    assert.equal(recovered.text, '{"ok":true}');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+

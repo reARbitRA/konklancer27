@@ -58,6 +58,10 @@ export interface ClientDiagnosticReport {
 }
 
 const PROVIDER_DEFAULTS: Record<string, { endpoint: string; defaultModel: string }> = {
+  arena: {
+    endpoint: 'https://api.arena.ai/v1',
+    defaultModel: 'arena-auto',
+  },
   openrouter: {
     endpoint: 'https://openrouter.ai/api/v1',
     defaultModel: 'openrouter/free',
@@ -108,12 +112,13 @@ export function isStandaloneClientMode(): boolean {
   return Boolean((window as any).__KONKLANCER_STANDALONE__);
 }
 
-/** Direct browser-to-provider request with timeout & optional caller cancellation protection. */
+/** Direct browser-to-provider request with timeout, cancellation, and automatic /api/llm/relay fallback on browser CORS/network errors. */
 async function smartFetchLLM(
   url: string,
   init: { method?: string; headers?: Record<string, string>; body?: string },
-  timeoutMs = 45_000,
+  timeoutMs = 120_000,
   callerSignal?: AbortSignal,
+  allowRelayFallback = true,
 ): Promise<Response> {
   if (callerSignal?.aborted) {
     throw callerSignal.reason instanceof Error
@@ -139,28 +144,78 @@ async function smartFetchLLM(
     }
   }
 
-  return fetch(url, {
-    method: init.method || 'GET',
-    headers: init.headers || {},
-    ...(init.body !== undefined ? { body: init.body } : {}),
-    ...(signal ? { signal } : {}),
-  });
+  try {
+    return await fetch(url, {
+      method: init.method || 'GET',
+      headers: init.headers || {},
+      ...(init.body !== undefined ? { body: init.body } : {}),
+      ...(signal ? { signal } : {}),
+    });
+  } catch (err) {
+    const isAbortOrTimeout =
+      err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError');
+    const canUseRelay =
+      allowRelayFallback &&
+      !isAbortOrTimeout &&
+      isNetworkFailure(err) &&
+      typeof window !== 'undefined' &&
+      !isStandaloneClientMode() &&
+      /^https:\/\//i.test(url);
+
+    if (!canUseRelay) throw err;
+
+    const relayRes = await apiFetch('/api/llm/relay', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      ...(signal ? { signal } : {}),
+      body: JSON.stringify({
+        target_url: url,
+        req_method: init.method || 'GET',
+        req_headers: init.headers || {},
+        ...(init.body !== undefined ? { req_body: init.body } : {}),
+      }),
+    });
+
+    const relayData: any = await relayRes.json().catch(() => ({}));
+    if (typeof relayData?.status === 'number' && relayData.status > 0) {
+      const responseHeaders = new Headers();
+      if (relayData.headers && typeof relayData.headers === 'object') {
+        for (const [k, v] of Object.entries(relayData.headers)) {
+          const lk = k.toLowerCase();
+          if (lk === 'content-encoding' || lk === 'content-length' || lk === 'transfer-encoding') continue;
+          if (v !== undefined && v !== null) responseHeaders.set(k, String(v));
+        }
+      }
+      const noBody = relayData.status === 204 || relayData.status === 304;
+      return new Response(noBody ? null : String(relayData.bodyText ?? ''), {
+        status: relayData.status,
+        headers: responseHeaders,
+      });
+    }
+
+    throw new Error(
+      relayData?.error ||
+        `اتصال مستقیم مرورگر مسدود شد و رله سرور نیز در دسترس نبود (HTTP ${relayRes.status}).`,
+    );
+  }
 }
 
 export function detectProviderClient(endpoint?: string, explicitProvider?: string, apiKey?: string): string {
   const ep = (endpoint || '').trim().toLowerCase();
   const key = (apiKey || '').trim();
+  const prov = (explicitProvider || '').trim().toLowerCase();
   if (key.startsWith('AIza')) return 'gemini';
   if (key.startsWith('gsk_')) return 'groq';
   if (key.startsWith('sk-or-')) return 'openrouter';
-  if (explicitProvider && explicitProvider !== 'custom') return explicitProvider;
+  if (prov && prov !== 'custom' && prov !== 'auto') return prov;
   if (ep.includes('generativelanguage.googleapis.com')) return 'gemini';
+  if (ep.includes('api.arena.ai')) return 'arena';
   if (ep.includes('openrouter.ai')) return 'openrouter';
   if (ep.includes('api.groq.com')) return 'groq';
   if (ep.includes('api.openai.com')) return 'openai';
   if (ep.includes(':11434') || ep.includes('ollama')) return 'ollama';
-  if (ep) return explicitProvider || 'custom';
-  return explicitProvider || 'openrouter';
+  if (ep) return prov && prov !== 'auto' ? prov : 'custom';
+  return prov && prov !== 'auto' ? prov : 'openrouter';
 }
 
 export function normalizeEndpointBaseClient(endpoint: string): string {
@@ -208,24 +263,50 @@ function normalizeGeminiClientModel(rawModel: string): string {
   return clean;
 }
 
+function isKeylessClientEndpoint(endpoint?: string, provider?: string): boolean {
+  const ep = (endpoint || '').toLowerCase();
+  const prov = (provider || '').toLowerCase();
+  return prov === 'ollama' || ep.includes(':11434') || ep.includes('oai.endpoints.kepler.ai.cloud.ovh.net');
+}
+
 export function resolveClientLLMConfig(raw?: Partial<ActiveCustomLLM> | null): ActiveCustomLLM | null {
-  const source = raw?.apiKey || raw?.provider === 'ollama' ? raw : readStoredCustomLLM();
+  const hasRawSource = Boolean(raw && (raw.apiKey?.trim() || isKeylessClientEndpoint(raw.endpoint, raw.provider)));
+  const source = hasRawSource ? raw : readStoredCustomLLM();
   const rawKey = (source?.apiKey || '').trim();
   const isOllama = source?.provider === 'ollama' || (source?.endpoint || '').includes(':11434');
-  if (!source || (!rawKey && !isOllama)) return null;
+  const isKeyless = isKeylessClientEndpoint(source?.endpoint, source?.provider);
+  if (!source || (!rawKey && !isKeyless)) return null;
 
   const provider = detectProviderClient(source.endpoint, source.provider, rawKey);
   const defaults = PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.custom;
   let endpoint = normalizeEndpointBaseClient(source.endpoint || '') || defaults.endpoint;
+  const epLower = endpoint.toLowerCase();
 
   if (
     provider === 'gemini' &&
-    (endpoint.includes('openrouter.ai') || endpoint.includes('api.groq.com') || endpoint.includes('api.openai.com'))
+    (epLower.includes('openrouter.ai') ||
+      epLower.includes('api.groq.com') ||
+      epLower.includes('api.openai.com') ||
+      epLower.includes('api.arena.ai'))
   ) {
     endpoint = defaults.endpoint;
-  } else if (provider === 'groq' && (endpoint.includes('openrouter.ai') || endpoint.includes('googleapis.com'))) {
+  } else if (
+    provider === 'arena' &&
+    (epLower.includes('openrouter.ai') ||
+      epLower.includes('api.groq.com') ||
+      epLower.includes('googleapis.com') ||
+      epLower.includes('api.openai.com'))
+  ) {
     endpoint = defaults.endpoint;
-  } else if (provider === 'openrouter' && (endpoint.includes('api.groq.com') || endpoint.includes('googleapis.com'))) {
+  } else if (
+    provider === 'groq' &&
+    (epLower.includes('openrouter.ai') || epLower.includes('googleapis.com') || epLower.includes('api.arena.ai'))
+  ) {
+    endpoint = defaults.endpoint;
+  } else if (
+    provider === 'openrouter' &&
+    (epLower.includes('api.groq.com') || epLower.includes('googleapis.com') || epLower.includes('api.arena.ai'))
+  ) {
     endpoint = defaults.endpoint;
   }
 
@@ -235,8 +316,12 @@ export function resolveClientLLMConfig(raw?: Partial<ActiveCustomLLM> | null): A
   }
   if (provider === 'gemini') {
     model = normalizeGeminiClientModel(model);
+  } else if (provider === 'arena') {
+    if (!model || model.includes(':free') || model.startsWith('openrouter/') || model.startsWith('gemini-')) {
+      model = defaults.defaultModel;
+    }
   } else if (provider === 'groq') {
-    if (!model || model.includes(':free') || model.startsWith('meta-llama/') || model.startsWith('gemini-')) {
+    if (!model || model.includes(':free') || model.startsWith('openrouter/') || model.startsWith('meta-llama/') || model.startsWith('gemini-')) {
       model = defaults.defaultModel;
     }
   }
@@ -246,7 +331,7 @@ export function resolveClientLLMConfig(raw?: Partial<ActiveCustomLLM> | null): A
     label: source.label,
     provider,
     endpoint,
-    apiKey: rawKey || 'ollama',
+    apiKey: rawKey || (isOllama ? 'ollama' : 'no-key'),
     model: model || defaults.defaultModel,
   };
 }
@@ -268,6 +353,35 @@ async function safeReadError(res: Response): Promise<string> {
   }
 }
 
+function shouldSkipResponseFormatClient(modelId: string, provider?: string): boolean {
+  const lower = (modelId || '').toLowerCase();
+  if (lower.endsWith(':free') || lower === 'openrouter/free') return true;
+  if (lower.includes('claude') || lower.includes('anthropic')) return true;
+  if (provider === 'arena' && lower === 'arena-auto') return true;
+  return false;
+}
+
+function isJsonFormatErrorClient(detail: string): boolean {
+  if (!detail) return false;
+  return /response_format|output_config|additionalproperties|json_object|json_schema|structured|schema|format|json|support/i.test(
+    detail,
+  );
+}
+
+function isModelAccessDeniedClient(detail: string): boolean {
+  if (!detail) return false;
+  return /model\s+(not\s+allowed|not\s+found|is\s+not\s+available|does\s+not\s+exist|access|disabled|restricted|forbidden)|not\s+allowed\s+for\s+this\s+workspace|does\s+not\s+have\s+access\s+to\s+model|model_not_found|permission.*model/i.test(
+    detail,
+  );
+}
+
+function isLikelyChatModelClient(modelId: string): boolean {
+  const lower = modelId.toLowerCase();
+  return !/(^|[-_/])(whisper|embed|embedding|embeddings|tts|speech|audio|realtime|transcribe|image|imagen|dall-e|moderation|rerank|guard|vision-only|flux|sdxl|veo|sora)([-_/]|$)/i.test(
+    lower,
+  );
+}
+
 function isNetworkFailure(err: unknown): boolean {
   if (!err) return false;
   if (err instanceof TypeError) return true;
@@ -285,6 +399,7 @@ async function executeSingleKeyCall(
     temperature?: number;
     signal?: AbortSignal;
     disableFallback?: boolean;
+    allowRelayFallback?: boolean;
   },
 ): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
   const maxTokens = opts.maxTokens ?? 4096;
@@ -326,8 +441,9 @@ async function executeSingleKeyCall(
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(body),
             },
-            45_000,
+            120_000,
             opts.signal,
+            opts.allowRelayFallback !== false,
           );
         } catch (err) {
           throw err instanceof Error ? err : new Error(String(err));
@@ -353,7 +469,12 @@ async function executeSingleKeyCall(
           throw err;
         }
 
-        const data: any = await res.json();
+        let data: any;
+        try {
+          data = await res.json();
+        } catch {
+          throw new Error('پاسخ Gemini در قالب JSON معتبر نبود (احتمالاً آدرس Endpoint نادرست است).');
+        }
         const candidate = data?.candidates?.[0];
         const blockReason = data?.promptFeedback?.blockReason;
         const finishReason = candidate?.finishReason;
@@ -385,7 +506,7 @@ async function executeSingleKeyCall(
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (cfg.apiKey && cfg.apiKey !== 'no-key') {
+  if (cfg.apiKey && cfg.apiKey !== 'no-key' && cfg.apiKey !== 'ollama') {
     headers.Authorization = `Bearer ${cfg.apiKey}`;
   }
   if (cfg.provider === 'openrouter') {
@@ -421,15 +542,19 @@ async function executeSingleKeyCall(
         : [cfg.model];
 
   let lastErr: Error | null = null;
+  let didDiscoverModels = false;
+  const triedModels = new Set<string>();
+  const discoveredHint: string[] = [];
 
   for (let mIdx = 0; mIdx < modelCandidates.length; mIdx++) {
     const candidateModel = modelCandidates[mIdx];
+    triedModels.add(candidateModel);
     const isLastCandidate = mIdx === modelCandidates.length - 1;
     const isReasoning = /r1|reason|qwq|o1|o3|thinking/i.test(candidateModel);
     const effectiveMaxTokens = Math.max(maxTokens, isReasoning ? 4096 : 1024);
 
     let sendResponseFormat =
-      Boolean(opts.json) && !candidateModel.endsWith(':free') && candidateModel !== 'openrouter/free';
+      Boolean(opts.json) && !shouldSkipResponseFormatClient(candidateModel, cfg.provider);
 
     for (let attempt = 0; attempt < 2; attempt++) {
       let res: Response;
@@ -447,8 +572,9 @@ async function executeSingleKeyCall(
               ...(sendResponseFormat ? { response_format: { type: 'json_object' } } : {}),
             }),
           },
-          45_000,
+          120_000,
           opts.signal,
+          opts.allowRelayFallback !== false,
         );
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
@@ -464,16 +590,50 @@ async function executeSingleKeyCall(
 
       if (!res.ok) {
         const detail = await safeReadError(res);
-        // Automatic 400 response_format recovery: retry without response_format
-        if (
-          res.status === 400 &&
-          sendResponseFormat &&
-          (detail.toLowerCase().includes('response_format') ||
-            detail.toLowerCase().includes('json') ||
-            detail.toLowerCase().includes('support'))
-        ) {
+        // Automatic 400 response_format recovery (incl. Anthropic output_config.format.schema)
+        if (res.status === 400 && sendResponseFormat && isJsonFormatErrorClient(detail)) {
           sendResponseFormat = false;
           continue;
+        }
+        const modelDenied =
+          res.status === 403 && !opts.disableFallback && isModelAccessDeniedClient(detail);
+        if (modelDenied) {
+          if (!didDiscoverModels) {
+            didDiscoverModels = true;
+            try {
+              const mRes = await smartFetchLLM(
+                `${base}/models`,
+                { method: 'GET', headers: cfg.apiKey && cfg.apiKey !== 'no-key' && cfg.apiKey !== 'ollama' ? { Authorization: `Bearer ${cfg.apiKey}` } : {} },
+                15_000,
+                opts.signal,
+                opts.allowRelayFallback !== false,
+              );
+              if (mRes.ok) {
+                const mData: any = await mRes.json().catch(() => null);
+                const rawList: any[] = mData?.data || (Array.isArray(mData) ? mData : []);
+                const extras = rawList
+                  .map((m: any) => (typeof m === 'string' ? m : m?.id || m?.name || ''))
+                  .filter((id: string) => id && !triedModels.has(id) && !modelCandidates.includes(id) && isLikelyChatModelClient(id))
+                  .slice(0, 5);
+                discoveredHint.push(...extras);
+                modelCandidates.push(...extras);
+              }
+            } catch {
+              // surface clear message below
+            }
+          }
+          const hint = discoveredHint.length
+            ? ` مدل‌های مجاز کشف‌شده: ${discoveredHint.slice(0, 4).join(', ')}.`
+            : '';
+          const err: any = new Error(
+            `مدل «${candidateModel}» برای این Workspace مجاز نیست (403): ${detail}.${hint}`,
+          );
+          err.status = res.status;
+          lastErr = err;
+          if (mIdx < modelCandidates.length - 1) {
+            break;
+          }
+          throw err;
         }
         const err: any = new Error(`خطای سرویس هوش مصنوعی (${res.status}): ${detail}`);
         err.status = res.status;
@@ -487,7 +647,12 @@ async function executeSingleKeyCall(
         throw err;
       }
 
-      const data: any = await res.json();
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error('پاسخ سرویس هوش مصنوعی در قالب JSON معتبر نبود (بررسی کنید Base URL به API ختم شود).');
+      }
       const rawMsg = data?.choices?.[0]?.message;
       let text =
         typeof rawMsg?.content === 'string'
@@ -529,19 +694,31 @@ async function callServerAIFallback(opts: {
   temperature?: number;
   signal?: AbortSignal;
 }): Promise<{ text: string; model: string; provider: string; keyLabel?: string }> {
-  const res = await apiFetch('/api/ai/run', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal: opts.signal,
-    body: JSON.stringify({
-      prompt: opts.prompt,
-      systemPrompt: opts.systemPrompt,
-      json: Boolean(opts.json),
-      maxTokens: opts.maxTokens,
-      temperature: opts.temperature,
-    }),
-  });
+  let res: Response;
+  try {
+    res = await apiFetch('/api/ai/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: opts.signal,
+      body: JSON.stringify({
+        prompt: opts.prompt,
+        systemPrompt: opts.systemPrompt,
+        json: Boolean(opts.json),
+        maxTokens: opts.maxTokens,
+        temperature: opts.temperature,
+      }),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') throw err;
+    throw new Error('ارتباط با سرور هوش مصنوعی برقرار نشد. لطفاً وضعیت شبکه یا کلید شخصی خود را بررسی کنید.');
+  }
   const data: any = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    throw new Error(
+      data?.error ||
+        'سرور نیازمند توکن API است (KONKLANCER_API_TOKEN). توکن را در بخش تنظیمات وارد کنید.',
+    );
+  }
   if (!res.ok || !data?.success || !data?.text) {
     throw new Error(
       data?.error ||
@@ -688,14 +865,20 @@ export async function scanModelsDirect(raw: Partial<ActiveCustomLLM>): Promise<{
       return { success: false, models: [], error: `خطا در دریافت لیست مدل‌ها (${res.status}): ${detail}` };
     }
 
-    const data: any = await res.json();
+    let data: any;
+    try {
+      data = await res.json();
+    } catch {
+      return { success: false, models: [], error: 'پاسخ /models در قالب JSON معتبر نبود؛ نشانی Base URL را بررسی کنید.' };
+    }
     const rawList: any[] = data?.data || (Array.isArray(data) ? data : []);
     const isOpenRouter = cfg.provider === 'openrouter';
     const isGroq = cfg.provider === 'groq';
+    const isArena = cfg.provider === 'arena';
 
     const models: DiscoveredClientModel[] = rawList
       .map((m: any) => {
-        const id = typeof m === 'string' ? m : m.id || m.name;
+        const id = typeof m === 'string' ? m : m?.id || m?.name || '';
         const promptPrice = String(m?.pricing?.prompt ?? '1');
         const completionPrice = String(m?.pricing?.completion ?? '1');
         const isFree = isOpenRouter
@@ -709,9 +892,11 @@ export async function scanModelsDirect(raw: Partial<ActiveCustomLLM>): Promise<{
           description: m?.description,
         };
       })
+      .filter((m) => Boolean(m.id))
       .sort((a, b) => Number(b.isFree) - Number(a.isFree));
 
     const preferred =
+      (isArena ? models.find((m) => m.id === 'arena-auto') : undefined) ||
       models.find((m) => m.isFree && m.id.includes('llama-3.3-70b')) ||
       models.find((m) => m.isFree && m.id.includes('deepseek')) ||
       models.find((m) => m.isFree && m.id.includes('qwen')) ||
@@ -842,7 +1027,7 @@ export async function runClientEndpointDiagnostic(input: {
       headers.Authorization = `Bearer ${apiKey}`;
     }
 
-    const mRes = await smartFetchLLM(modelsUrl, { method: 'GET', headers }, 12_000);
+    const mRes = await smartFetchLLM(modelsUrl, { method: 'GET', headers }, 12_000, undefined, false);
     const mLatency = Date.now() - modelsStart;
 
     if (!mRes.ok) {
@@ -875,42 +1060,61 @@ export async function runClientEndpointDiagnostic(input: {
         };
       }
     } else {
-      const data: any = await mRes.json();
-      if (detectedProvider === 'gemini') {
-        sampleModels = (data?.models || [])
-          .filter(
-            (m: any) =>
-              (m.supportedGenerationMethods || []).includes('generateContent') &&
-              !isRetiredGeminiClientModel(String(m.name || '')),
-          )
-          .map((m: any) => {
-            const id = String(m.name || '').replace(/^models\//, '');
-            const isFree = id.includes('flash') || id.includes('lite') || id.includes('hydrogen') || id.includes('gemma');
-            return { id, name: `${m.displayName || id}${isFree ? ' [Free]' : ''}`, isFree, contextLength: m.inputTokenLimit };
-          });
-      } else {
-        const rawList: any[] = data?.data || (Array.isArray(data) ? data : []);
-        sampleModels = rawList
-          .map((m: any) => {
-            const id = typeof m === 'string' ? m : m?.id || m?.name || '';
-            const isFree =
-              detectedProvider === 'openrouter'
-                ? String(m?.pricing?.prompt ?? '1') === '0' || String(id).endsWith(':free') || id === 'openrouter/free'
-                : detectedProvider === 'groq';
-            return { id, name: `${m?.name || id}${isFree ? ' [Free]' : ''}`, isFree, contextLength: m?.context_length || m?.context_window };
-          })
-          .filter((m) => Boolean(m.id))
-          .sort((a, b) => Number(b.isFree) - Number(a.isFree));
+      let data: any;
+      try {
+        data = await mRes.json();
+      } catch {
+        data = null;
       }
+      if (!data) {
+        steps.push({
+          id: 'models',
+          title: 'دسترسی‌پذیری شبکه و لیست مدل‌ها (/models)',
+          status: 'warn',
+          latencyMs: mLatency,
+          httpStatus: mRes.status,
+          summary: 'پاسخ /models JSON معتبر نبود (ممکن است آدرس به صفحه وب اشاره کند).',
+        });
+      } else {
+        if (detectedProvider === 'gemini') {
+          sampleModels = (data?.models || [])
+            .filter(
+              (m: any) =>
+                (m.supportedGenerationMethods || []).includes('generateContent') &&
+                !isRetiredGeminiClientModel(String(m.name || '')),
+            )
+            .map((m: any) => {
+              const id = String(m.name || '').replace(/^models\//, '');
+              const isFree = id.includes('flash') || id.includes('lite') || id.includes('hydrogen') || id.includes('gemma');
+              return { id, name: `${m.displayName || id}${isFree ? ' [Free]' : ''}`, isFree, contextLength: m.inputTokenLimit };
+            })
+            .filter((m: DiscoveredClientModel) => Boolean(m.id));
+        } else {
+          const rawList: any[] = data?.data || (Array.isArray(data) ? data : []);
+          sampleModels = rawList
+            .map((m: any) => {
+              const id = typeof m === 'string' ? m : m?.id || m?.name || '';
+              const isFree =
+                detectedProvider === 'openrouter'
+                  ? String(m?.pricing?.prompt ?? '1') === '0' || String(id).endsWith(':free') || id === 'openrouter/free'
+                  : detectedProvider === 'groq';
+              return { id, name: `${m?.name || id}${isFree ? ' [Free]' : ''}`, isFree, contextLength: m?.context_length || m?.context_window };
+            })
+            .filter((m) => Boolean(m.id))
+            .sort((a, b) => Number(b.isFree) - Number(a.isFree));
+        }
 
-      discoveredModelsCount = sampleModels.length;
-      freeModelsCount = sampleModels.filter((m) => m.isFree).length;
-      if (!input.model && sampleModels.length > 0) {
-        resolvedModel =
-          (sampleModels.find((m) => m.id === 'gemini-4-hydrogen') ||
+        discoveredModelsCount = sampleModels.length;
+        freeModelsCount = sampleModels.filter((m) => m.isFree).length;
+        if (!input.model && sampleModels.length > 0) {
+          resolvedModel = (
+            (detectedProvider === 'arena' ? sampleModels.find((m) => m.id === 'arena-auto') : undefined) ||
+            sampleModels.find((m) => m.id === 'gemini-4-hydrogen') ||
             sampleModels.find((m) => m.id === 'gemini-3.5-flash-lite') ||
             sampleModels.find((m) => m.isFree) ||
-            sampleModels[0]).id;
+            sampleModels[0]
+          ).id;
+        }
       }
 
       steps.push({
@@ -979,6 +1183,8 @@ export async function runClientEndpointDiagnostic(input: {
           prompt: 'Reply strictly with: OK',
           maxTokens: 64,
           temperature: 0.1,
+          disableFallback: true,
+          allowRelayFallback: false,
         },
       );
       replyPreview = chatRes.text.slice(0, 120);
@@ -1063,6 +1269,8 @@ export async function runClientEndpointDiagnostic(input: {
           json: true,
           maxTokens: 64,
           temperature: 0,
+          disableFallback: true,
+          allowRelayFallback: false,
         },
       );
       const parsed = parseJsonLooseClient(jsonRes.text);

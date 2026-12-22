@@ -1,27 +1,34 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { HashRouter, Routes, Route, Navigate, Link, useNavigate, useLocation } from 'react-router-dom';
 import { io, Socket } from 'socket.io-client';
-import { RefreshCw, X, WifiOff, Radar, Settings, Terminal, Workflow, Sparkles, Cpu } from 'lucide-react';
+import { RefreshCw, X, WifiOff, Radar, Settings, Terminal, Workflow, Sparkles, Cpu, Loader2, BarChart3 } from 'lucide-react';
 import { BrutalHeader } from './components/layout/BrutalHeader';
 import { BrutalSidebar } from './components/layout/BrutalSidebar';
 import { StatusBar, MobileNav } from './components/StatusBar';
 import { CommandPalette, PaletteAction } from './components/CommandPalette';
 import { JobHunter } from './components/JobHunter';
-import { CodeWorkspace } from './components/CodeWorkspace';
-import { PipelineBoard } from './components/PipelineBoard';
-import { AutoPilotPanel } from './components/AutoPilotPanel';
-import { OutcomeAnalytics } from './components/OutcomeAnalytics';
-import { AccountPage } from './components/auth/AccountPage';
-import { LoginScreen } from './components/auth/LoginScreen';
-import { AIEvaluatorModal } from './components/AIEvaluatorModal';
-import { ProposalStudioModal } from './components/ProposalStudioModal';
-import { GuidedTourModal } from './components/GuidedTourModal';
-import { GitHubDispatcher } from './components/GitHubDispatcher';
-import { GitHubWorkflowManager } from './components/GitHubWorkflowManager';
-import { SettingsModal } from './components/SettingsModal';
 import { BrutalModal } from './components/brutalist/Modal';
-import { BarChart3 } from 'lucide-react';
+import { SettingsModal } from './components/SettingsModal';
 import { FreelanceJob, AIAnalysis, ActivityLogItem, UserSettings, PriorityLevel } from './types';
+
+const CodeWorkspace = lazy(() => import('./components/CodeWorkspace').then((m) => ({ default: m.CodeWorkspace })));
+const PipelineBoard = lazy(() => import('./components/PipelineBoard').then((m) => ({ default: m.PipelineBoard })));
+const AutoPilotPanel = lazy(() => import('./components/AutoPilotPanel').then((m) => ({ default: m.AutoPilotPanel })));
+const OutcomeAnalytics = lazy(() => import('./components/OutcomeAnalytics').then((m) => ({ default: m.OutcomeAnalytics })));
+const AccountPage = lazy(() => import('./components/auth/AccountPage').then((m) => ({ default: m.AccountPage })));
+const LoginScreen = lazy(() => import('./components/auth/LoginScreen').then((m) => ({ default: m.LoginScreen })));
+const AIEvaluatorModal = lazy(() => import('./components/AIEvaluatorModal').then((m) => ({ default: m.AIEvaluatorModal })));
+const ProposalStudioModal = lazy(() => import('./components/ProposalStudioModal').then((m) => ({ default: m.ProposalStudioModal })));
+const GuidedTourModal = lazy(() => import('./components/GuidedTourModal').then((m) => ({ default: m.GuidedTourModal })));
+const GitHubDispatcher = lazy(() => import('./components/GitHubDispatcher').then((m) => ({ default: m.GitHubDispatcher })));
+const GitHubWorkflowManager = lazy(() => import('./components/GitHubWorkflowManager').then((m) => ({ default: m.GitHubWorkflowManager })));
+
+const RouteFallback: React.FC = () => (
+  <div className="max-w-[680px] mx-auto kl-panel p-8 flex items-center justify-center gap-2.5 text-[12.5px] text-[var(--text-secondary)]">
+    <Loader2 className="w-4 h-4 animate-spin text-indigo-500" />
+    <span>در حال بارگذاری بخش...</span>
+  </div>
+);
 import { categorizeJobWithGemini } from './utils/geminiCategorizer';
 import { categoryLabel, detectCategory } from '../shared/taxonomy';
 import { evaluateProjectRelevance } from '../shared/relevanceEngine';
@@ -147,6 +154,7 @@ const Layout: React.FC<{
   handleUpdateSettings: (p:Partial<UserSettings>)=>void;
   aiAvailable: boolean;
   selectedJobForCoding: FreelanceJob | null;
+  onSelectLinkedJob: (jobId: string) => void;
   onUpdateJob: (j:FreelanceJob)=>void;
   onUpdateJobFiles: (id:string, files:Record<string,string>)=>void;
   onOpenGitHubPush: (job:FreelanceJob, files:Record<string,string>)=>void;
@@ -204,86 +212,89 @@ const Layout: React.FC<{
         <BrutalSidebar collapsed={sidebarCollapsed} onToggle={()=>setSidebarCollapsed(v=>!v)} jobs={props.jobs} logs={props.logs} feed={props.feed} onOpenSettings={props.onOpenSettings} />
 
         <main className="flex-1 min-w-0 p-4 lg:p-6 pb-20 lg:pb-6">
-          <Routes>
-            <Route path="/" element={<Navigate to="/hunt" replace />} />
-            <Route path="/hunt" element={
-              <>
-                <FeedStatusBar
-                  source={props.feed.source}
-                  scannedAt={props.feed.scannedAt}
-                  scannedProjects={props.feed.scannedProjects}
-                  jobCount={props.jobs.filter(j=> j.isManual || j.pinned || j.relevanceTier !== 'junk').length}
-                  isScanning={props.isScanning}
-                  onScan={props.onQuickScan}
-                  cloudEnabled={props.cloudEnabled}
-                  cloudBusy={props.cloudBusy || props.isScanning}
-                  onCloudScan={props.onQuickScan}
-                  onSyncFeed={props.onSyncCloudFeed}
-                />
-                <div className="mt-4">
-                  <JobHunter
-                    jobs={props.jobs}
-                    onSelectJobForAnalysis={props.handleSelectAnalysis}
-                    onSelectJobForProposal={props.handleSelectProposal}
-                    onSelectJobForCoding={(job)=>{ props.handleSelectCoding(job); navigate('/studio'); }}
-                    onAddNewManualJob={props.handleAddManual}
-                    onTogglePinJob={props.handleTogglePin}
-                    onDeleteManualJob={props.handleDeleteManual}
+          <Suspense fallback={<RouteFallback />}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/hunt" replace />} />
+              <Route path="/hunt" element={
+                <>
+                  <FeedStatusBar
+                    source={props.feed.source}
+                    scannedAt={props.feed.scannedAt}
+                    scannedProjects={props.feed.scannedProjects}
+                    jobCount={props.jobs.filter(j=> j.isManual || j.pinned || j.relevanceTier !== 'junk').length}
+                    isScanning={props.isScanning}
+                    onScan={props.onQuickScan}
+                    cloudEnabled={props.cloudEnabled}
+                    cloudBusy={props.cloudBusy || props.isScanning}
+                    onCloudScan={props.onQuickScan}
+                    onSyncFeed={props.onSyncCloudFeed}
                   />
-                </div>
-              </>
-            } />
-            <Route path="/pipeline" element={
-              <PipelineBoard
-                jobs={props.jobs}
-                onSelectJobForAnalysis={props.handleSelectAnalysis}
-                onSelectJobForProposal={props.handleSelectProposal}
-                onSelectJobForCoding={(job)=>{ props.handleSelectCoding(job); navigate('/studio'); }}
-                onMoveJobStatus={props.handleMoveStatus}
-                onUpdatePriority={props.handleUpdatePriority}
-                dailyEarningsGoal={props.dailyEarningsGoal}
-              />
-            } />
-            <Route path="/studio" element={
-              <CodeWorkspace
-                job={props.selectedJobForCoding}
-                aiAvailable={props.aiAvailable}
-                onOpenSettings={props.onOpenSettings}
-                githubToken={props.githubToken}
-                onUpdateJob={props.onUpdateJob}
-                onOpenGitHubPush={props.onOpenGitHubPush}
-                onUpdateJobFiles={props.onUpdateJobFiles}
-                onUpdateJobRepoUrl={props.onUpdateJobRepoUrl}
-              />
-            } />
-            <Route path="/analytics" element={<OutcomeAnalytics />} />
-            <Route path="/login" element={<AuthPage />} />
-            <Route path="/account" element={<AuthPage />} />
-            <Route path="/ops" element={
-              <AutoPilotPanel
-                logs={props.logs}
-                settings={props.settings}
-                jobs={props.jobs}
-                onUpdateSettings={props.handleUpdateSettings}
-                onTriggerManualScan={props.onQuickScan}
-                isScanning={props.isScanning}
-              />
-            } />
-            <Route
-              path="*"
-              element={
-                <div className="mx-auto max-w-[480px] px-4 py-12 text-center">
-                  <div className="kl-panel p-6">
-                    <h2 className="text-[16px] font-bold text-[var(--text-primary)]">صفحه پیدا نشد</h2>
-                    <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">مسیر درخواستی وجود ندارد.</p>
-                    <Link to="/hunt" className="mt-4 kl-btn kl-btn--primary kl-btn--sm inline-flex">
-                      بازگشت به شکار
-                    </Link>
+                  <div className="mt-4">
+                    <JobHunter
+                      jobs={props.jobs}
+                      onSelectJobForAnalysis={props.handleSelectAnalysis}
+                      onSelectJobForProposal={props.handleSelectProposal}
+                      onSelectJobForCoding={(job)=>{ props.handleSelectCoding(job); navigate('/studio'); }}
+                      onAddNewManualJob={props.handleAddManual}
+                      onTogglePinJob={props.handleTogglePin}
+                      onDeleteManualJob={props.handleDeleteManual}
+                    />
                   </div>
-                </div>
-              }
-            />
-          </Routes>
+                </>
+              } />
+              <Route path="/pipeline" element={
+                <PipelineBoard
+                  jobs={props.jobs}
+                  onSelectJobForAnalysis={props.handleSelectAnalysis}
+                  onSelectJobForProposal={props.handleSelectProposal}
+                  onSelectJobForCoding={(job)=>{ props.handleSelectCoding(job); navigate('/studio'); }}
+                  onMoveJobStatus={props.handleMoveStatus}
+                  onUpdatePriority={props.handleUpdatePriority}
+                  dailyEarningsGoal={props.dailyEarningsGoal}
+                />
+              } />
+              <Route path="/studio" element={
+                <CodeWorkspace
+                  job={props.selectedJobForCoding}
+                  aiAvailable={props.aiAvailable}
+                  onOpenSettings={props.onOpenSettings}
+                  githubToken={props.githubToken}
+                  onSelectLinkedJob={props.onSelectLinkedJob}
+                  onUpdateJob={props.onUpdateJob}
+                  onOpenGitHubPush={props.onOpenGitHubPush}
+                  onUpdateJobFiles={props.onUpdateJobFiles}
+                  onUpdateJobRepoUrl={props.onUpdateJobRepoUrl}
+                />
+              } />
+              <Route path="/analytics" element={<OutcomeAnalytics />} />
+              <Route path="/login" element={<AuthPage />} />
+              <Route path="/account" element={<AuthPage />} />
+              <Route path="/ops" element={
+                <AutoPilotPanel
+                  logs={props.logs}
+                  settings={props.settings}
+                  jobs={props.jobs}
+                  onUpdateSettings={props.handleUpdateSettings}
+                  onTriggerManualScan={props.onQuickScan}
+                  isScanning={props.isScanning}
+                />
+              } />
+              <Route
+                path="*"
+                element={
+                  <div className="mx-auto max-w-[480px] px-4 py-12 text-center">
+                    <div className="kl-panel p-6">
+                      <h2 className="text-[16px] font-bold text-[var(--text-primary)]">صفحه پیدا نشد</h2>
+                      <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">مسیر درخواستی وجود ندارد.</p>
+                      <Link to="/hunt" className="mt-4 kl-btn kl-btn--primary kl-btn--sm inline-flex">
+                        بازگشت به شکار
+                      </Link>
+                    </div>
+                  </div>
+                }
+              />
+            </Routes>
+          </Suspense>
         </main>
       </div>
 
@@ -427,7 +438,7 @@ export default function App() {
   const handleUpdateAnalysis = (jobId:string, analysis:AIAnalysis)=>{ setJobs(prev=> prev.map(j=> j.id===jobId ? { ...j, aiAnalysis: analysis } : j)); addLog(`تحلیل AI برای ${jobId} با امتیاز ${analysis.automatabilityScore}٪ ثبت شد.`, 'bid'); };
   const handleSaveProposalToJob = (jobId:string, proposal:string, price:number)=>{ setJobs(prev=> prev.map(j=> j.id===jobId ? { ...j, proposal, proposedPrice: price, status: j.status==='new' ? 'bidded' : j.status } : j)); addLog(`پیشنهاد ${price.toLocaleString('fa-IR')} تومان ثبت شد.`, 'bid'); };
   const handleUpdateJobFiles = (jobId:string, files:Record<string,string>)=>{
-    setJobs(prev=> prev.map(j=>{ if(j.id===jobId){ const updated={ ...j, generatedFiles: files, solutionCode: files, status:'in_progress' as const }; setJobToInit(updated); return updated; } return j; }));
+    setJobs(prev=> prev.map(j=> j.id===jobId ? { ...j, generatedFiles: files, solutionCode: files, status:'in_progress' as const } : j));
     addLog(`پکیج تحویلی پروژه ${jobId} ذخیره شد.`, 'code');
   };
   const handleCompleteJob = (jobId:string, repoUrl:string)=>{
@@ -666,6 +677,7 @@ const InnerApp: React.FC<{ s: AppScope }> = ({ s }) => {
         handleUpdateSettings={(ns)=> setSettings({ ...settings, ...ns })}
         aiAvailable={aiAvailable}
         selectedJobForCoding={selectedJobForCoding}
+        onSelectLinkedJob={(jobId)=> setSelectedJobForCodingId(jobId)}
         onUpdateJob={handleFullJobUpdate}
         onUpdateJobFiles={handleUpdateJobFiles}
         onOpenGitHubPush={(job,files)=> setGitHubPushState({job,files})}
@@ -677,46 +689,48 @@ const InnerApp: React.FC<{ s: AppScope }> = ({ s }) => {
         onOpenTour={()=> setIsTourOpen(true)}
       />
 
-      <BrutalModal
-        isOpen={Boolean(jobToInit)}
-        onClose={() => setJobToInit(null)}
-        title="آماده‌سازی مخزن و گردش‌کار گیت‌هاب"
-        icon={<Cpu className="w-4 h-4 text-indigo-500" />}
-        maxWidth="max-w-2xl"
-      >
-        {jobToInit && (
-          <GitHubWorkflowManager
-            job={jobToInit}
-            githubToken={settings.githubToken}
-            onRepoCreated={(repoUrl)=>{ setJobs(prev=> prev.map(j=> j.id===jobToInit.id ? { ...j, repoUrl } : j)); setJobToInit(null); }}
-            autoStart={false}
+      <Suspense fallback={null}>
+        <BrutalModal
+          isOpen={Boolean(jobToInit)}
+          onClose={() => setJobToInit(null)}
+          title="آماده‌سازی مخزن و گردش‌کار گیت‌هاب"
+          icon={<Cpu className="w-4 h-4 text-indigo-500" />}
+          maxWidth="max-w-2xl"
+        >
+          {jobToInit && (
+            <GitHubWorkflowManager
+              job={jobToInit}
+              githubToken={settings.githubToken}
+              onRepoCreated={(repoUrl)=>{ setJobs(prev=> prev.map(j=> j.id===jobToInit.id ? { ...j, repoUrl } : j)); setJobToInit(null); }}
+              autoStart={false}
+            />
+          )}
+        </BrutalModal>
+
+        {selectedJobForAnalysis && (
+          <AIEvaluatorModal
+            job={selectedJobForAnalysis}
+            onClose={()=> setSelectedJobForAnalysis(null)}
+            onProceedToProposal={setSelectedJobForProposal}
+            onProceedToCoding={(job)=>{ setSelectedJobForCodingId(job.id); navigate('/studio'); }}
+            onUpdateAnalysis={handleUpdateAnalysis}
           />
         )}
-      </BrutalModal>
-
-      {selectedJobForAnalysis && (
-        <AIEvaluatorModal
-          job={selectedJobForAnalysis}
-          onClose={()=> setSelectedJobForAnalysis(null)}
-          onProceedToProposal={setSelectedJobForProposal}
-          onProceedToCoding={(job)=>{ setSelectedJobForCodingId(job.id); navigate('/studio'); }}
-          onUpdateAnalysis={handleUpdateAnalysis}
-        />
-      )}
-      {selectedJobForProposal && (
-        <ProposalStudioModal
-          job={selectedJobForProposal}
-          onClose={()=> setSelectedJobForProposal(null)}
-          onProceedToCoding={(job)=>{ setSelectedJobForCodingId(job.id); navigate('/studio'); }}
-          onSaveProposalToJob={handleSaveProposalToJob}
-        />
-      )}
-      {gitHubPushState.job && (
-        <GitHubDispatcher job={gitHubPushState.job} files={gitHubPushState.files} githubToken={settings.githubToken} onClose={()=> setGitHubPushState({job:null, files:{}})} onCompleteJob={handleCompleteJob} />
-      )}
-      {isSettingsOpen && <SettingsModal isOpen={isSettingsOpen} settings={settings} onClose={()=> setIsSettingsOpen(false)} onSave={(ns)=> setSettings(ns)} />}
+        {selectedJobForProposal && (
+          <ProposalStudioModal
+            job={selectedJobForProposal}
+            onClose={()=> setSelectedJobForProposal(null)}
+            onProceedToCoding={(job)=>{ setSelectedJobForCodingId(job.id); navigate('/studio'); }}
+            onSaveProposalToJob={handleSaveProposalToJob}
+          />
+        )}
+        {gitHubPushState.job && (
+          <GitHubDispatcher job={gitHubPushState.job} files={gitHubPushState.files} githubToken={settings.githubToken} onClose={()=> setGitHubPushState({job:null, files:{}})} onCompleteJob={handleCompleteJob} />
+        )}
+        {isSettingsOpen && <SettingsModal isOpen={isSettingsOpen} settings={settings} onClose={()=> setIsSettingsOpen(false)} onSave={(ns)=> setSettings(ns)} />}
+        {isTourOpen && <GuidedTourModal isOpen={isTourOpen} onClose={()=> setIsTourOpen(false)} />}
+      </Suspense>
       <CommandPalette open={isCommandPaletteOpen} onClose={()=> setIsCommandPaletteOpen(false)} jobs={jobs} actions={paletteActions} onSelectJob={setSelectedJobForAnalysis} />
-      <GuidedTourModal isOpen={isTourOpen} onClose={()=> setIsTourOpen(false)} />
     </>
   );
 

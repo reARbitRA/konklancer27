@@ -27,6 +27,7 @@ import {
   writeKeyVault,
   purgeAllApiKeys,
 } from '../utils/customLLMClient';
+import { writeApiToken } from '../utils/apiFetch';
 import {
   detectProviderClient,
   scanModelsDirect,
@@ -131,32 +132,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setAutoFailover(nextFailover);
     writeKeyVault(nextKeys, nextActiveId, nextFailover);
     const current = nextKeys.find((k) => k.id === nextActiveId) || nextKeys[0];
+    const cleanApiToken = apiToken.trim();
+    writeApiToken(cleanApiToken);
     onSave({
       ...settings,
       githubToken,
+      apiToken: cleanApiToken,
+      notificationsEnabled,
       apiKeyProfiles: nextKeys,
       activeProfileId: current?.id || '',
       autoFailoverKeys: nextFailover,
-      ...(current
+      customLLM: current
         ? {
-            customLLM: {
-              enabled: true,
-              provider: current.provider,
-              endpoint: current.endpoint,
-              apiKey: current.apiKey,
-              selectedModel: current.selectedModel,
-              availableModels: current.availableModels || [],
-              lastPingMs: current.lastPingMs,
-            },
+            enabled: true,
+            provider: current.provider,
+            endpoint: current.endpoint,
+            apiKey: current.apiKey,
+            selectedModel: current.selectedModel,
+            availableModels: current.availableModels || [],
+            lastPingMs: current.lastPingMs,
           }
-        : {}),
+        : undefined,
     });
   };
 
   const handleAddKeyToVault = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isLocalUrl = /localhost|127\.0\.0\.1|11434/i.test(newBaseUrl);
-    const rawKey = newApiKey.trim() || (isLocalUrl ? 'ollama' : '');
+    const isKeylessUrl = /localhost|127\.0\.0\.1|11434|oai\.endpoints\.kepler\.ai\.cloud\.ovh\.net/i.test(newBaseUrl);
+    const rawKey = newApiKey.trim() || (isKeylessUrl ? (/ovh\.net/i.test(newBaseUrl) ? 'no-key' : 'ollama') : '');
     if (!rawKey) return;
     setAddingKey(true);
     setStatusMsg(null);
@@ -390,7 +393,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <div className="min-w-0">
               <h3 className="text-[14px] font-bold text-[var(--text-primary)]">گاوصندوق چندکلیدی API</h3>
               <p className="text-[11.5px] text-[var(--text-muted)] truncate">
-                Gemini · Groq · OpenRouter · DeepSeek · OpenAI — سوییچ آنی + چرخش خودکار
+                Gemini · Arena · Groq · OpenRouter · DeepSeek · OpenAI — سوییچ آنی + چرخش خودکار
               </p>
             </div>
           </div>
@@ -621,7 +624,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </div>
                   <button
                     type="submit"
-                    disabled={(!newApiKey.trim() && !/localhost|127\.0\.0\.1|11434/i.test(newBaseUrl)) || addingKey}
+                    disabled={(!newApiKey.trim() && !/localhost|127\.0\.0\.1|11434|oai\.endpoints\.kepler\.ai\.cloud\.ovh\.net/i.test(newBaseUrl)) || addingKey}
                     className="kl-btn kl-btn--primary shrink-0"
                   >
                     {addingKey ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}

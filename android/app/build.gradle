@@ -18,21 +18,30 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file('konklancer-release.jks')
-            storePassword System.getenv('KS_PASS') ?: 'konklancer2026'
-            keyAlias System.getenv('KEY_ALIAS') ?: 'konklancer'
-            keyPassword System.getenv('KEY_PASS') ?: 'konklancer2026'
-            // v1+v2+v3 signing for universal standalone APK compatibility
-            // (V4 requires an external .idsig sidecar file and is only for adb incremental install)
-            enableV1Signing = true
-            enableV2Signing = true
-            enableV3Signing = true
-            enableV4Signing = false
+            def ksFile = file('konklancer-release.jks')
+            def ksPass = System.getenv('KS_PASS')
+            def kAlias = System.getenv('KEY_ALIAS')
+            def kPass = System.getenv('KEY_PASS')
+            if (ksFile.exists() && ksPass && kAlias && kPass) {
+                storeFile ksFile
+                storePassword ksPass
+                keyAlias kAlias
+                keyPassword kPass
+                // v1+v2+v3+v4 signing for universal Android compatibility
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = true
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            def hasReleaseSigning = file('konklancer-release.jks').exists() &&
+                System.getenv('KS_PASS') && System.getenv('KEY_ALIAS') && System.getenv('KEY_PASS')
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             shrinkResources false
             debuggable false

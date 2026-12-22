@@ -1,117 +1,60 @@
-const ALLOWED_HOSTS = new Set([
-  'api.arena.ai',
-  'api.groq.com',
-  'api.openai.com',
-  'openrouter.ai',
-  'api.openrouter.ai',
-  'api.deepseek.com',
-  'api.mistral.ai',
-  'api.cerebras.ai',
-  'integrate.api.nvidia.com',
-  'api.z.ai',
-  'api.sambanova.ai',
-  'api.cohere.ai',
-  'api.cloudflare.com',
-  'oai.endpoints.kepler.ai.cloud.ovh.net',
-  'generativelanguage.googleapis.com',
-  'api-inference.huggingface.co',
-  'router.huggingface.co',
-]);
-
-function injectServerKey(targetUrl: string, headers: Record<string, string>) {
-  const outHeaders: Record<string, string> = { ...headers };
-  let outUrl = targetUrl;
-  const auth = outHeaders['Authorization'] || outHeaders['authorization'] || '';
-  const hasRealBearer =
-    /^Bearer\s+.+/i.test(auth) &&
-    !/(server|vault|placeholder|demo|none|null|undefined)/i.test(auth);
-
-  let host = '';
-  try {
-    host = new URL(targetUrl).hostname.toLowerCase();
-  } catch {
-    return { url: outUrl, headers: outHeaders };
-  }
-
-  const env = process.env;
-  if (!hasRealBearer) {
-    let key = '';
-    if (host === 'api.arena.ai') key = env.ARENA_API_KEY || '';
-    else if (host === 'api.groq.com') key = env.GROQ_API_KEY || '';
-    else if (host === 'api.openai.com') key = env.OPENAI_API_KEY || env.AGNES_API_KEY || '';
-    else if (host === 'openrouter.ai' || host === 'api.openrouter.ai') key = env.OPENROUTER_API_KEY || '';
-    else if (host === 'api.deepseek.com') key = env.DEEPSEEK_API_KEY || '';
-    else if (host === 'api.mistral.ai') key = env.MISTRAL_API_KEY || '';
-    else if (host === 'api.cerebras.ai') key = env.CEREBRAS_API_KEY || '';
-    else if (host.includes('huggingface.co')) key = env.HUGGINGFACE_API_KEY || '';
-    if (key) outHeaders['Authorization'] = `Bearer ${key}`;
-  }
-
-  if (host.includes('generativelanguage.googleapis.com') && !outUrl.includes('key=')) {
-    const geminiKey =
-      env.GEMINI_API_KEY || env.GEMINI_KEY_P1 || env.GEMINI_KEY_P2 || env.GEMINI_KEY_P3 || '';
-    if (geminiKey) {
-      const u = new URL(outUrl);
-      u.searchParams.set('key', geminiKey);
-      outUrl = u.toString();
-    }
-  }
-
-  return { url: outUrl, headers: outHeaders };
-}
+import {
+  isLLMRelayAllowedHost,
+  isRequestAuthorizedByApiToken,
+  resolveServerEnvKeyForHost,
+} from '../../shared/llmHosts';
 
 export default async function handler(req: any, res: any) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
-
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
   }
   if (req.method !== 'POST') {
-    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+    return res.status(405).json({ ok: false, status: 0, bodyText: '', error: 'Method not allowed' });
   }
 
   let body: Record<string, any> = {};
   try {
     body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   } catch {
-    return res.status(400).json({ ok: false, error: 'Invalid JSON request body' });
+    return res.status(400).json({ ok: false, status: 0, bodyText: '', error: 'Invalid JSON request body' });
   }
 
-  // Support both server.ts contract (target_url / targetUrl / req_method) and generic (url / method)
   const targetUrl = String(body.target_url || body.targetUrl || body.url || '').trim();
   const method = String(body.req_method || body.method || 'POST').toUpperCase();
   const rawHeaders =
-    body.headers && typeof body.headers === 'object'
-      ? body.headers
-      : body.req_headers && typeof body.req_headers === 'object'
-        ? body.req_headers
-        : {};
-  const forwardBody =
-    body.body !== undefined
-      ? body.body
-      : body.payload !== undefined
-        ? body.payload
-        : body.data;
+    (body.req_headers && typeof body.req_headers === 'object' ? body.req_headers : null) ||
+    (body.headers && typeof body.headers === 'object' ? body.headers : {});
+  const rawBodyInput =
+    body.req_body !== undefined
+      ? body.req_body
+      : body.body !== undefined
+        ? body.body
+        : body.payload !== undefined
+          ? body.payload
+          : body.data;
 
   if (!targetUrl) {
-    return res.status(400).json({ ok: false, error: 'target_url required' });
+    return res.status(400).json({ ok: false, status: 0, bodyText: '', error: 'target_url required' });
   }
-  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method)) {
-    return res.status(400).json({ ok: false, error: `Unsupported method: ${method}` });
+  if (!['GET', 'POST'].includes(method)) {
+    return res.status(405).json({ ok: false, status: 0, bodyText: '', error: `Method not allowed: ${method}` });
   }
 
   let parsed: URL;
   try {
     parsed = new URL(targetUrl);
   } catch {
-    return res.status(400).json({ ok: false, error: 'Invalid target_url' });
+    return res.status(400).json({ ok: false, status: 0, bodyText: '', error: 'Invalid target_url' });
   }
 
-  if (parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
+  if (parsed.username || parsed.password) {
+    return res.status(400).json({ ok: false, status: 0, bodyText: '', error: 'Embedded URL credentials are forbidden' });
+  }
+  if (parsed.protocol !== 'https:' || !isLLMRelayAllowedHost(parsed.hostname)) {
     return res.status(403).json({
       ok: false,
+      status: 0,
+      bodyText: '',
       error: `Host not allow-listed: ${parsed.hostname}`,
     });
   }
@@ -122,33 +65,85 @@ export default async function handler(req: any, res: any) {
     if (lk === 'host' || lk === 'content-length' || lk === 'connection') continue;
     cleanHeaders[k] = String(v);
   }
-  if (!cleanHeaders['Content-Type'] && !cleanHeaders['content-type'] && method !== 'GET') {
+  if (method === 'POST' && !cleanHeaders['Content-Type'] && !cleanHeaders['content-type']) {
     cleanHeaders['Content-Type'] = 'application/json';
   }
 
-  const injected = injectServerKey(targetUrl, cleanHeaders);
+  const rawAuthHeader = cleanHeaders['Authorization'] || cleanHeaders['authorization'] || '';
+  const isServerPlaceholder =
+    rawAuthHeader === 'Bearer __SERVER__' ||
+    cleanHeaders['x-server-managed'] === '1' ||
+    targetUrl.includes('__SERVER__');
+  const urlHasRealKey = parsed.searchParams.has('key') && parsed.searchParams.get('key') !== '__SERVER__';
+  const hasClientKey = Boolean(rawAuthHeader && rawAuthHeader !== 'Bearer __SERVER__') || urlHasRealKey;
+  const hostHasServerKey = Boolean(resolveServerEnvKeyForHost(parsed.hostname, process.env));
+  const wantsServerManagedKey = isServerPlaceholder || (!hasClientKey && hostHasServerKey);
+
+  const callerAuthenticated = isRequestAuthorizedByApiToken(req.headers, process.env);
+
+  if (wantsServerManagedKey && !callerAuthenticated) {
+    return res.status(401).json({
+      ok: false,
+      status: 401,
+      code: 'RELAY_AUTH_REQUIRED',
+      bodyText: '',
+      error: 'Server-managed key injection requires a valid KONKLANCER_API_TOKEN header.',
+    });
+  }
+
+  let effectiveUrl = targetUrl;
+  delete cleanHeaders['x-server-managed'];
+  if (effectiveUrl.includes('__SERVER__')) {
+    const u = new URL(effectiveUrl);
+    if (u.searchParams.get('key') === '__SERVER__') u.searchParams.delete('key');
+    effectiveUrl = u.toString();
+  }
+  if (cleanHeaders['Authorization'] === 'Bearer __SERVER__') delete cleanHeaders['Authorization'];
+  if (cleanHeaders['authorization'] === 'Bearer __SERVER__') delete cleanHeaders['authorization'];
+
+  if (callerAuthenticated && wantsServerManagedKey) {
+    const serverKey = resolveServerEnvKeyForHost(parsed.hostname, process.env);
+    if (serverKey) {
+      if (parsed.hostname.toLowerCase().includes('generativelanguage.googleapis.com')) {
+        const u = new URL(effectiveUrl);
+        if (!u.searchParams.get('key')) {
+          u.searchParams.set('key', serverKey);
+          effectiveUrl = u.toString();
+        }
+      } else if (!cleanHeaders['Authorization'] && !cleanHeaders['authorization']) {
+        cleanHeaders['Authorization'] = `Bearer ${serverKey}`;
+      }
+    }
+  }
+
+  const serializedBody =
+    method === 'POST' && rawBodyInput !== undefined && rawBodyInput !== null
+      ? typeof rawBodyInput === 'string'
+        ? rawBodyInput
+        : JSON.stringify(rawBodyInput)
+      : undefined;
 
   try {
-    const upstream = await fetch(injected.url, {
+    const upstream = await fetch(effectiveUrl, {
       method,
-      headers: injected.headers,
-      body:
-        method === 'GET' || method === 'HEAD'
-          ? undefined
-          : typeof forwardBody === 'string'
-            ? forwardBody
-            : forwardBody !== undefined
-              ? JSON.stringify(forwardBody)
-              : undefined,
+      headers: cleanHeaders,
+      body: serializedBody,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(method === 'GET' ? 20_000 : 55_000),
     });
 
-    const contentType = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
-    const text = await upstream.text();
-    res.setHeader('Content-Type', contentType);
-    return res.status(upstream.status).send(text);
+    const bodyText = await upstream.text();
+    return res.status(200).json({
+      ok: upstream.ok,
+      status: upstream.status,
+      bodyText,
+      headers: Object.fromEntries(upstream.headers.entries()),
+    });
   } catch (err: any) {
     return res.status(502).json({
       ok: false,
+      status: 0,
+      bodyText: '',
       error: err?.message || 'Upstream provider fetch failed',
     });
   }

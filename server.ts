@@ -18,6 +18,13 @@ import {
 } from './server/llm';
 import { checkContent } from './server/contentFilter';
 import { extractArtifactOrJsonFilesShared } from './shared/artifactExtractor';
+import {
+  isKeylessPublicEndpoint,
+  isLLMRelayAllowedHost,
+  LLM_RELAY_ALLOWED_HOSTS_LIST,
+  resolveServerEnvKeyForHost,
+  summarizeServerAiStatus,
+} from './shared/llmHosts';
 import { validateExternalEndpointUrl } from './server/urlSecurity';
 import { ALL_CATEGORIES, categoryLabel, categoryPromptList } from './shared/taxonomy';
 import { fetchAndParseUrl, parseHtmlProjects } from './server/urlScraper';
@@ -119,23 +126,36 @@ app.get('/api/auth/config', (_req: Request, res: Response) => {
 
 app.get('/api/health', (_req: Request, res: Response) => {
   const llmCfg = readLLMConfig();
+  const status = summarizeServerAiStatus(process.env);
+  const now = new Date().toISOString();
   res.json({
+    ok: true,
     success: true,
+    status: 'healthy',
+    runtime: 'node-express',
     service: 'konklancer',
-    time: new Date().toISOString(),
+    time: now,
+    timestamp: now,
     apiAuth: describeApiAuth(API_TOKEN),
     serverAiConfigured: Boolean(llmCfg),
     serverAiProvider: llmCfg ? llmCfg.directCustom?.provider || 'gateway' : null,
+    serverAiModel: llmCfg?.directCustom?.model || status.model || null,
   });
 });
 
 app.get('/api/ai/status', (_req: Request, res: Response) => {
   const llmCfg = readLLMConfig();
+  const status = summarizeServerAiStatus(process.env);
   res.json({
+    ok: true,
     success: true,
+    configured: Boolean(llmCfg),
     serverAiConfigured: Boolean(llmCfg),
+    activeCount: status.activeCount,
+    runtime: 'node-express',
     provider: llmCfg ? llmCfg.directCustom?.provider || 'gateway' : null,
-    model: llmCfg?.directCustom?.model || null,
+    model: llmCfg?.directCustom?.model || status.model || null,
+    providers: status.providers,
   });
 });
 
@@ -404,8 +424,25 @@ function emitBridgeLog(message: string, type: 'scan' | 'bid' | 'code' | 'github'
   });
 }
 
-/** فید فعلی را از خروجی JSONL اسکنر می‌سازد (بدون هیچ تماس شبکه‌ای). */
+/** فید فعلی را از خروجی JSONL اسکنر می‌سازد (کش‌شده بر اساس mtime/size فایل بدون هیچ تماس شبکه‌ای). */
+let cachedFeedEntry: {
+  key: string;
+  value: { projects: ScannedProject[]; jobs: FeedJob[]; scannedAt: string | null };
+} | null = null;
+
 function loadFeedJobs() {
+  let fileSig = 'missing';
+  try {
+    const st = fs.statSync(SCAN_CONFIG.outFile);
+    fileSig = `${st.mtimeMs}:${st.size}`;
+  } catch {
+    fileSig = 'missing';
+  }
+  const cacheKey = `${SCAN_CONFIG.outFile}|${fileSig}|${SCAN_CONFIG.minScore}|${SCAN_CONFIG.include.join(',')}|${SCAN_CONFIG.exclude.join(',')}|${SCAN_CONFIG.categories.join(',')}`;
+  if (cachedFeedEntry && cachedFeedEntry.key === cacheKey) {
+    return cachedFeedEntry.value;
+  }
+
   const projects = readProjects(SCAN_CONFIG.outFile);
   const feed = buildFeed(projects, {
     include: SCAN_CONFIG.include,
@@ -414,7 +451,9 @@ function loadFeedJobs() {
     categories: SCAN_CONFIG.categories,
     minScore: SCAN_CONFIG.minScore,
   });
-  return { projects, jobs: feed.jobs as FeedJob[], scannedAt: feed.scannedAt };
+  const value = { projects, jobs: feed.jobs as FeedJob[], scannedAt: feed.scannedAt };
+  cachedFeedEntry = { key: cacheKey, value };
+  return value;
 }
 
 /**
@@ -458,13 +497,19 @@ function extractCustomLLM(req: Request): CustomLLMCallConfig | null {
       custom = null;
     }
   }
-  if (custom && typeof custom === 'object' && custom.apiKey) {
-    return {
-      endpoint: String(custom.endpoint || ''),
-      apiKey: String(custom.apiKey || '').trim(),
-      model: custom.selectedModel || custom.model,
-      provider: custom.provider,
-    };
+  if (custom && typeof custom === 'object') {
+    const endpoint = String(custom.endpoint || '').trim();
+    const apiKey = String(custom.apiKey || '').trim();
+    const provider = custom.provider ? String(custom.provider) : undefined;
+    const allowKeyless = provider === 'ollama' || endpoint.includes(':11434') || isKeylessPublicEndpoint(endpoint);
+    if (apiKey || allowKeyless) {
+      return {
+        endpoint,
+        apiKey: apiKey || (provider === 'ollama' || endpoint.includes(':11434') ? 'ollama' : 'no-key'),
+        model: custom.selectedModel || custom.model,
+        provider,
+      };
+    }
   }
   return null;
 }
@@ -626,7 +671,8 @@ function sendLLMError(res: Response, err: unknown, fallbackMessage: string) {
   if (err instanceof LLMError) {
     return res.status(err.status).json({ success: false, aiAvailable: false, code: err.code, error: err.message });
   }
-  return res.status(500).json({ success: false, aiAvailable: false, code: 'AI_UPSTREAM', error: fallbackMessage });
+  const msg = err instanceof Error && err.message ? err.message.slice(0, 260) : fallbackMessage;
+  return res.status(500).json({ success: false, aiAvailable: false, code: 'AI_UPSTREAM', error: msg || fallbackMessage });
 }
 
 async function broadcastNewJob(customPayload?: any) {
@@ -1201,19 +1247,22 @@ app.post('/api/ai/run', async (req: Request, res: Response) => {
 app.post('/api/llm/scan', async (req: Request, res: Response) => {
   try {
     const { endpoint, apiKey, provider } = req.body || {};
-    if (!apiKey || typeof apiKey !== 'string' || !apiKey.trim()) {
+    const ep = typeof endpoint === 'string' ? endpoint.trim() : '';
+    const key = typeof apiKey === 'string' ? apiKey.trim() : '';
+    const allowKeyless = provider === 'ollama' || isKeylessPublicEndpoint(ep);
+    if (!key && !allowKeyless) {
       return res.status(400).json({ success: false, error: 'لطفاً کلید API را وارد کنید.' });
     }
-    if (typeof endpoint === 'string' && endpoint.trim()) {
-      const check = await validateExternalEndpointUrl(endpoint.trim());
+    if (ep) {
+      const check = await validateExternalEndpointUrl(ep);
       if (!check.ok) {
         return res.status(400).json({ success: false, code: check.code, error: check.error });
       }
     }
-    const result = await scanModels({ endpoint, apiKey, provider });
+    const result = await scanModels({ endpoint: ep, apiKey: key || 'no-key', provider });
     return res.json(result);
   } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message || 'خطا در اسکن مدل‌ها' });
+    return res.status(500).json({ success: false, error: err?.message || 'خطا در اسکن مدل‌ها' });
   }
 });
 
@@ -1221,11 +1270,14 @@ app.post('/api/llm/scan', async (req: Request, res: Response) => {
 app.post('/api/llm/test', async (req: Request, res: Response) => {
   try {
     const { endpoint, apiKey, model, provider } = req.body || {};
-    if (!apiKey) {
+    const ep = typeof endpoint === 'string' ? endpoint.trim() : '';
+    const key = typeof apiKey === 'string' ? apiKey.trim() : '';
+    const allowKeyless = provider === 'ollama' || isKeylessPublicEndpoint(ep);
+    if (!key && !allowKeyless) {
       return res.status(400).json({ success: false, error: 'کلید API الزامی است.' });
     }
-    if (typeof endpoint === 'string' && endpoint.trim()) {
-      const check = await validateExternalEndpointUrl(endpoint.trim());
+    if (ep) {
+      const check = await validateExternalEndpointUrl(ep);
       if (!check.ok) {
         return res.status(400).json({ success: false, code: check.code, error: check.error });
       }
@@ -1240,7 +1292,7 @@ app.post('/api/llm/test', async (req: Request, res: Response) => {
       },
       null,
       fetch,
-      { endpoint, apiKey, model, provider },
+      { endpoint: ep, apiKey: key || 'no-key', model, provider },
     );
     const latencyMs = Date.now() - startTime;
     return res.json({
@@ -1251,9 +1303,10 @@ app.post('/api/llm/test', async (req: Request, res: Response) => {
       reply: result.text.trim(),
     });
   } catch (err: any) {
-    return res.status(502).json({
+    return res.status(err instanceof LLMError ? err.status : 502).json({
       success: false,
-      error: err.message || 'خطا در تست اتصال به مدل',
+      code: err instanceof LLMError ? err.code : 'AI_UPSTREAM',
+      error: err?.message || 'خطا در تست اتصال به مدل',
     });
   }
 });
@@ -1316,8 +1369,17 @@ app.post('/api/llm/diagnose', async (req: Request, res: Response) => {
       resolvedIps: check.resolvedIps || [],
     });
   } catch (err: any) {
+    const { endpoint = '', model = '', provider = '' } = req.body || {};
     return res.status(500).json({
       ok: false,
+      transport: 'server_relay',
+      detectedProvider: String(provider || 'custom'),
+      resolvedEndpoint: String(endpoint || ''),
+      resolvedModel: String(model || ''),
+      totalLatencyMs: 0,
+      discoveredModelsCount: 0,
+      freeModelsCount: 0,
+      sampleModels: [],
       diagnosisCode: 'NETWORK_ERROR',
       diagnosisSummary: err?.message || 'خطای غیرمنتظره در اجرای تست شبکه',
       remediation: ['لاگ سرور یا وضعیت شبکه را بررسی کنید.'],
@@ -1327,60 +1389,71 @@ app.post('/api/llm/diagnose', async (req: Request, res: Response) => {
 });
 
 // ── رله عمومی LLM (fallback روی خودِ سرور؛ مشابه Supabase Edge Relay)
-// اگر کلاینت نخواهد مستقیماً با گوگل صحبت کند (یا IP ایران بلاک شده)، درخواست را
-// از همین سرور (Vercel/US) فوروارد می‌کنیم. فقط هاست‌های allow-list قبول می‌شوند تا SSRF بسته بماند.
-const LLM_RELAY_ALLOWED_HOSTS = new Set([
-  'generativelanguage.googleapis.com',
-  'api.groq.com',
-  'api.openai.com',
-  'api.openrouter.ai',
-  'openrouter.ai',
-  'api.deepseek.com',
-  'api.anthropic.com',
-  'api.cohere.ai',
-  'api.mistral.ai',
-  'generativelanguage.googleapis.com',
-]);
-const LLM_RELAY_ALLOWED_SUFFIXES = ['.googleapis.com', '.openai.azure.com'];
-function isLLMRelayAllowed(hostname: string): boolean {
-  const h = hostname.toLowerCase();
-  if (LLM_RELAY_ALLOWED_HOSTS.has(h)) return true;
-  return LLM_RELAY_ALLOWED_SUFFIXES.some((s) => h.endsWith(s));
-}
+// فقط هاست‌های allow-list مشترک قبول می‌شوند تا SSRF بسته بماند.
 app.post('/api/llm/relay', async (req: Request, res: Response) => {
   try {
-    const targetUrl: string = (req.body?.target_url || req.body?.targetUrl || '').trim?.() || '';
-    if (!targetUrl) return res.status(400).json({ ok: false, error: 'target_url required' });
+    const targetUrl: string = String(req.body?.target_url || req.body?.targetUrl || req.body?.url || '').trim();
+    if (!targetUrl) return res.status(400).json({ ok: false, status: 0, bodyText: '', error: 'target_url required' });
     let parsed: URL;
-    try { parsed = new URL(targetUrl); } catch { return res.status(400).json({ ok: false, error: 'Invalid target_url' }); }
-    if (!isLLMRelayAllowed(parsed.hostname)) {
-      return res.status(403).json({ ok: false, error: `Host not allow-listed: ${parsed.hostname}` });
+    try { parsed = new URL(targetUrl); } catch { return res.status(400).json({ ok: false, status: 0, bodyText: '', error: 'Invalid target_url' }); }
+    if (parsed.protocol !== 'https:' || !isLLMRelayAllowedHost(parsed.hostname)) {
+      return res.status(403).json({ ok: false, status: 0, bodyText: '', error: `Host not allow-listed: ${parsed.hostname}` });
     }
     const urlCheck = await validateExternalEndpointUrl(targetUrl);
     if (!urlCheck.ok) {
-      return res.status(403).json({ ok: false, error: urlCheck.error || 'Target URL blocked by security policy' });
+      return res.status(403).json({ ok: false, status: 0, bodyText: '', error: urlCheck.error || 'Target URL blocked by security policy' });
     }
 
-    const reqMethod: string = (req.body?.req_method || req.body?.method || 'POST').toUpperCase();
+    const reqMethod: string = String(req.body?.req_method || req.body?.method || 'POST').toUpperCase();
     if (!['GET', 'POST'].includes(reqMethod)) {
-      return res.status(405).json({ ok: false, error: `Method not allowed: ${reqMethod}` });
+      return res.status(405).json({ ok: false, status: 0, bodyText: '', error: `Method not allowed: ${reqMethod}` });
     }
-    const reqHeadersIn: Record<string, string> = req.body?.req_headers || req.body?.headers || {};
-    const reqBody: string | null = req.body?.req_body ?? req.body?.body ?? null;
+    const reqHeadersIn: Record<string, string> =
+      (req.body?.req_headers && typeof req.body.req_headers === 'object' ? req.body.req_headers : null) ||
+      (req.body?.headers && typeof req.body.headers === 'object' ? req.body.headers : {});
+    const rawBodyInput =
+      req.body?.req_body !== undefined
+        ? req.body.req_body
+        : req.body?.body !== undefined
+          ? req.body.body
+          : req.body?.payload !== undefined
+            ? req.body.payload
+            : req.body?.data;
+    const serializedBody =
+      reqMethod === 'POST' && rawBodyInput !== undefined && rawBodyInput !== null
+        ? typeof rawBodyInput === 'string'
+          ? rawBodyInput
+          : JSON.stringify(rawBodyInput)
+        : undefined;
+
     const forwardHeaders: Record<string, string> = {};
     for (const [k, v] of Object.entries(reqHeadersIn)) {
       const lk = k.toLowerCase();
       if (lk === 'host' || lk === 'content-length' || lk === 'connection') continue;
       forwardHeaders[k] = String(v);
     }
-    if (!forwardHeaders['Content-Type'] && !forwardHeaders['content-type']) forwardHeaders['Content-Type'] = 'application/json';
+    if (reqMethod === 'POST' && !forwardHeaders['Content-Type'] && !forwardHeaders['content-type']) {
+      forwardHeaders['Content-Type'] = 'application/json';
+    }
 
     const rawAuthHeader = forwardHeaders['Authorization'] || forwardHeaders['authorization'] || '';
-    const wantsServerManagedKey =
+    const isServerPlaceholder =
       rawAuthHeader === 'Bearer __SERVER__' ||
       forwardHeaders['x-server-managed'] === '1' ||
-      targetUrl.includes('__SERVER__') ||
-      (!rawAuthHeader && !targetUrl.includes('key='));
+      targetUrl.includes('__SERVER__');
+    const rawApiKeyHeader =
+      forwardHeaders['x-api-key'] ||
+      forwardHeaders['X-Api-Key'] ||
+      forwardHeaders['x-goog-api-key'] ||
+      forwardHeaders['X-Goog-Api-Key'] ||
+      '';
+    const urlHasRealKey = parsed.searchParams.has('key') && parsed.searchParams.get('key') !== '__SERVER__';
+    const hasClientKey =
+      Boolean(rawAuthHeader && rawAuthHeader !== 'Bearer __SERVER__') ||
+      Boolean(rawApiKeyHeader && rawApiKeyHeader !== '__SERVER__') ||
+      urlHasRealKey;
+    const hostHasServerKey = Boolean(resolveServerEnvKeyForHost(parsed.hostname, process.env));
+    const wantsServerManagedKey = isServerPlaceholder || (!hasClientKey && hostHasServerKey);
 
     const hasVerifiedJwt = Boolean((req as Request & { user?: { id: string } }).user?.id);
     const hasValidApiToken = Boolean(API_TOKEN && isAuthorized(req, API_TOKEN));
@@ -1396,75 +1469,91 @@ app.post('/api/llm/relay', async (req: Request, res: Response) => {
       });
     }
 
-    // Inject server-managed keys only for explicitly authenticated callers
-    const injectServerKeysNode = (url: string, headers: Record<string, string>) => {
-      const isPlaceholder = (headers['Authorization'] || headers['authorization'] || '') === 'Bearer __SERVER__' || headers['x-server-managed'] === '1';
-      const urlHasRealKey = url.includes('key=') && !url.includes('key=__SERVER__');
-      const host = (() => { try { return new URL(url).hostname.toLowerCase(); } catch { return ''; } })();
-      let nUrl = url;
-      const nH = { ...headers };
-      delete nH['x-server-managed'];
-      if (nUrl.includes('__SERVER__')) { try { const u = new URL(nUrl); if (u.searchParams.get('key') === '__SERVER__') u.searchParams.delete('key'); nUrl = u.toString(); } catch {} }
-      if (nH['Authorization'] === 'Bearer __SERVER__') delete nH['Authorization'];
-      if (nH['authorization'] === 'Bearer __SERVER__') delete nH['authorization'];
-      if (!callerAuthenticated || (!isPlaceholder && urlHasRealKey && (nH['Authorization'] || nH['authorization']))) {
-        return { url: nUrl, headers: nH };
-      }
-      if (host === 'api.arena.ai') { const k = process.env.ARENA_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host === 'api.groq.com') { const k = process.env.GROQ_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host === 'api.openai.com') { const k = process.env.OPENAI_API_KEY || process.env.AGNES_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host === 'api.openrouter.ai' || host === 'openrouter.ai') { const k = process.env.OPENROUTER_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host === 'api.deepseek.com') { const k = process.env.DEEPSEEK_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host === 'api.mistral.ai') { const k = process.env.MISTRAL_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host === 'api.cerebras.ai') { const k = process.env.CEREBRAS_API_KEY || ''; if (k) nH['Authorization'] = 'Bearer ' + k; }
-      else if (host.includes('generativelanguage.googleapis.com') && !nUrl.includes('key=')) { const k = process.env.GEMINI_KEY_P3 || process.env.GEMINI_API_KEY || ''; if (k) { try { const u = new URL(nUrl); u.searchParams.set('key', k); nUrl = u.toString(); } catch {} } }
-      return { url: nUrl, headers: nH };
-    };
-
     let effectiveUrl = targetUrl;
-    let effectiveHeaders: Record<string, string> = { ...forwardHeaders };
-    const inj = injectServerKeysNode(targetUrl, forwardHeaders);
-    effectiveUrl = inj.url;
-    effectiveHeaders = inj.headers;
+    const effectiveHeaders: Record<string, string> = { ...forwardHeaders };
+    delete effectiveHeaders['x-server-managed'];
+    if (effectiveUrl.includes('__SERVER__')) {
+      const u = new URL(effectiveUrl);
+      if (u.searchParams.get('key') === '__SERVER__') u.searchParams.delete('key');
+      effectiveUrl = u.toString();
+    }
+    if (effectiveHeaders['Authorization'] === 'Bearer __SERVER__') delete effectiveHeaders['Authorization'];
+    if (effectiveHeaders['authorization'] === 'Bearer __SERVER__') delete effectiveHeaders['authorization'];
+
+    if (callerAuthenticated && wantsServerManagedKey) {
+      const serverKey = resolveServerEnvKeyForHost(parsed.hostname, process.env);
+      if (serverKey) {
+        if (parsed.hostname.toLowerCase().includes('generativelanguage.googleapis.com')) {
+          const u = new URL(effectiveUrl);
+          if (!u.searchParams.get('key')) {
+            u.searchParams.set('key', serverKey);
+            effectiveUrl = u.toString();
+          }
+        } else if (!effectiveHeaders['Authorization'] && !effectiveHeaders['authorization']) {
+          effectiveHeaders['Authorization'] = `Bearer ${serverKey}`;
+        }
+      }
+    }
 
     const upstream = await fetch(effectiveUrl, {
       method: reqMethod,
       headers: effectiveHeaders,
-      body: reqMethod === 'POST' && reqBody != null ? reqBody : undefined,
+      body: serializedBody,
       redirect: 'manual',
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(reqMethod === 'GET' ? 20_000 : 120_000),
     });
     const bodyText = await upstream.text();
-    return res.json({ ok: upstream.ok, status: upstream.status, bodyText, headers: Object.fromEntries(upstream.headers.entries()) });
+    return res.json({
+      ok: upstream.ok,
+      status: upstream.status,
+      bodyText,
+      headers: Object.fromEntries(upstream.headers.entries()),
+    });
   } catch (e: any) {
     return res.status(502).json({ ok: false, status: 0, bodyText: '', error: e?.message || String(e) });
   }
 });
 
-// Health check for US relay — verifies requests go from outside Iran
+// Health check for relay endpoints — unified across Express & Vercel serverless
 app.get('/api/llm/relay-health', async (_req: Request, res: Response) => {
+  const aiStatus = summarizeServerAiStatus(process.env);
   const checks: Record<string, any> = {
-    serverRelay: { enabled: true, path: '/api/llm/relay', allowListedHosts: [...LLM_RELAY_ALLOWED_HOSTS] },
+    serverRelay: { enabled: true, path: '/api/llm/relay', allowListedHosts: [...LLM_RELAY_ALLOWED_HOSTS_LIST] },
     supabaseRelay: {
       enabled: true,
       url: 'https://rwuyuhjkitcnekpwmoml.supabase.co/functions/v1/konklancer-relay',
       deployedFile: 'supabase/functions/konklancer-relay/index.ts',
-      note: 'باید با supabase functions deploy konklancer-relay روی Supabase deploy شود تا درخواست‌ها از Virginia/US برود',
+      note: 'باید با supabase functions deploy konklancer-relay روی Supabase deploy شود تا درخواست‌ها از خارج شبکه محدود ارسال شوند',
     },
   };
   try {
     const probe = await fetch('https://rwuyuhjkitcnekpwmoml.supabase.co/functions/v1/konklancer-relay', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3dXl1aGpraXRjbmVrcHdtb21sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzNTgwMzYsImV4cCI6MjEwNzkzNDAzNn0.KnWmpopGmuhdeQ5x6sOUfa7pBqeqN57oJhzBSlkuzzs', Authorization: 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3dXl1aGpraXRjbmVrcHdtb21sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzNTgwMzYsImV4cCI6MjEwNzkzNDAzNn0.KnWmpopGmuhdeQ5x6sOUfa7pBqeqN57oJhzBSlkuzzs' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(process.env.SUPABASE_ANON_KEY
+          ? {
+              apikey: process.env.SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${process.env.SUPABASE_ANON_KEY}`,
+            }
+          : {}),
+      },
       body: JSON.stringify({ target_url: 'https://generativelanguage.googleapis.com/v1beta/models', mode: 'page' }),
       signal: AbortSignal.timeout(6_000),
     });
     checks.supabaseRelay.probe = { httpStatus: probe.status, ok: probe.ok, deployed: probe.status !== 404 };
     if (probe.status === 404) checks.supabaseRelay.deployedHint = 'هنوز deploy نشده — supabase functions deploy konklancer-relay';
   } catch (e: any) {
-    checks.supabaseRelay.probe = { error: e?.message || String(e), note: 'سندباکس به supabase.co دسترسی شبکه ندارد — در پروداکشن چک کن' };
+    checks.supabaseRelay.probe = { error: e?.message || String(e), note: 'در حال حاضر دسترسی مستقیم به supabase.co برقرار نیست' };
   }
-  res.json({ success: true, relay: checks, vital: 'تمام درخواست‌های AI باید از رله خارج ایران برود — مستقیم از IP ایران به Gemini بلاک است' });
+  res.json({
+    ok: true,
+    success: true,
+    runtime: 'node-express',
+    serverRelay: checks.serverRelay,
+    configured: aiStatus.providers,
+    relay: checks,
+  });
 });
 
 // Endpoint: واکشی مستقیم URL و استخراج خودکار پروژه‌ها

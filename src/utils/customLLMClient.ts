@@ -172,6 +172,12 @@ export const PROVIDER_DEFAULTS_MAP: Record<
   LLMProviderId,
   { label: string; endpoint: string; defaultModel: string; quickModels: string[] }
 > = {
+  arena: {
+    label: 'Arena.ai',
+    endpoint: 'https://api.arena.ai/v1',
+    defaultModel: 'arena-auto',
+    quickModels: ['arena-auto'],
+  },
   openrouter: {
     label: 'OpenRouter',
     endpoint: 'https://openrouter.ai/api/v1',
@@ -394,6 +400,23 @@ export function writeKeyVault(
           // ignore
         }
       }
+    } else {
+      // وقتی آخرین کلید حذف می‌شود، کلیدهای legacy هم پاک شوند تا دوباره مهاجرت نکنند
+      _removeItem('freelanceflow_custom_llm');
+      for (const settingsKey of ['konklancer_settings', 'freelanceflow_settings']) {
+        try {
+          const prevRaw = _getItem(settingsKey);
+          if (!prevRaw) continue;
+          const prevObj = JSON.parse(prevRaw);
+          delete prevObj.customLLM;
+          prevObj.apiKeyProfiles = [];
+          prevObj.activeProfileId = '';
+          prevObj.autoFailoverKeys = autoFailoverKeys;
+          _setItem(settingsKey, JSON.stringify(prevObj));
+        } catch {
+          // ignore
+        }
+      }
     }
   } catch {
     // ignore storage errors
@@ -443,38 +466,65 @@ export function addQuickApiKeyProfile(input: {
   return created;
 }
 
+function isKeylessProfile(p: { provider?: string; endpoint?: string }): boolean {
+  const prov = (p.provider || '').toLowerCase();
+  const ep = (p.endpoint || '').toLowerCase();
+  return prov === 'ollama' || ep.includes(':11434') || ep.includes('oai.endpoints.kepler.ai.cloud.ovh.net');
+}
+
+function inferProviderId(endpoint?: string, explicit?: string, apiKey?: string): LLMProviderId {
+  const key = (apiKey || '').trim();
+  const ep = (endpoint || '').trim().toLowerCase();
+  if (key.startsWith('AIza')) return 'gemini';
+  if (key.startsWith('gsk_')) return 'groq';
+  if (key.startsWith('sk-or-')) return 'openrouter';
+  if (ep.includes('generativelanguage.googleapis.com')) return 'gemini';
+  if (ep.includes('api.arena.ai')) return 'arena';
+  if (ep.includes('api.groq.com')) return 'groq';
+  if (ep.includes('openrouter.ai')) return 'openrouter';
+  if (ep.includes('api.openai.com')) return 'openai';
+  if (ep.includes(':11434') || ep.includes('ollama')) return 'ollama';
+  if (explicit && explicit in PROVIDER_DEFAULTS_MAP) return explicit as LLMProviderId;
+  return ep ? 'custom' : 'openrouter';
+}
+
 export function readStoredCustomLLM(): ActiveCustomLLM | null {
   const vault = readKeyVault();
   const active =
-    vault.profiles.find((p) => p.id === vault.activeProfileId && p.apiKey?.trim()) ||
-    vault.profiles.find((p) => p.apiKey?.trim());
+    vault.profiles.find((p) => p.id === vault.activeProfileId && (p.apiKey?.trim() || isKeylessProfile(p))) ||
+    vault.profiles.find((p) => p.apiKey?.trim() || isKeylessProfile(p));
   if (!active) return null;
+  const key = active.apiKey?.trim() || (active.provider === 'ollama' || active.endpoint?.includes(':11434') ? 'ollama' : 'no-key');
   return {
     id: active.id,
     label: active.label,
     provider: active.provider,
     endpoint: active.endpoint,
-    apiKey: active.apiKey.trim(),
+    apiKey: key,
     model: active.selectedModel,
   };
 }
 
 /** لیست اولویت‌بندی‌شده کلیدهای فعال برای چرخش خودکار (Auto-Failover) در صورت خطای سهمیه/429 */
 export function getOrderedVaultCandidates(override?: Partial<ActiveCustomLLM>): ActiveCustomLLM[] {
-  if (override?.apiKey?.trim()) {
-    const prov = (override.provider || 'openrouter') as LLMProviderId;
+  if (override && (override.apiKey?.trim() || isKeylessProfile(override))) {
+    const prov = inferProviderId(override.endpoint, override.provider, override.apiKey);
+    const defs = PROVIDER_DEFAULTS_MAP[prov] || PROVIDER_DEFAULTS_MAP.custom;
+    const key =
+      override.apiKey?.trim() ||
+      (prov === 'ollama' || (override.endpoint || '').includes(':11434') ? 'ollama' : 'no-key');
     return [
       {
         provider: prov,
-        endpoint: override.endpoint || PROVIDER_DEFAULTS_MAP[prov]?.endpoint || 'https://openrouter.ai/api/v1',
-        apiKey: override.apiKey.trim(),
-        model: override.model || PROVIDER_DEFAULTS_MAP[prov]?.defaultModel || 'gemini-4-hydrogen',
+        endpoint: override.endpoint || defs.endpoint,
+        apiKey: key,
+        model: override.model || defs.defaultModel,
       },
     ];
   }
 
   const vault = readKeyVault();
-  const valid = vault.profiles.filter((p) => p.enabled !== false && p.apiKey?.trim());
+  const valid = vault.profiles.filter((p) => p.enabled !== false && (p.apiKey?.trim() || isKeylessProfile(p)));
   if (valid.length === 0) return [];
 
   const activeIdx = valid.findIndex((p) => p.id === vault.activeProfileId);
@@ -487,7 +537,7 @@ export function getOrderedVaultCandidates(override?: Partial<ActiveCustomLLM>): 
     label: p.label,
     provider: p.provider,
     endpoint: p.endpoint,
-    apiKey: p.apiKey.trim(),
+    apiKey: p.apiKey?.trim() || (p.provider === 'ollama' || p.endpoint?.includes(':11434') ? 'ollama' : 'no-key'),
     model: p.selectedModel,
   }));
 }

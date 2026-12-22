@@ -13,11 +13,11 @@
 //   Response: { ok, status, bodyText, headers? }  (for mode=llm)
 //             { ok, status, html }                (for mode=page)
 //
-// Security: allow-listed hosts only (no open SSRF proxy). anon/publishable key is public by design.
-// verify_jwt: false (relies on allow-list + anon key, not user session).
-// Server-managed keys: if client sends Bearer __SERVER__ or x-server-managed:1 or Gemini key=__SERVER__,
-// the Edge injects the real key from Supabase Secrets (Deno.env). This allows APKs built without
-// bundled keys to work — keys never leave the server.
+// Security: allow-listed hosts only (no open SSRF proxy) AND fail-closed auth required.
+// Set RELAY_API_TOKEN (or KONKLANCER_API_TOKEN) in Supabase Secrets, or supply a valid
+// Supabase Auth user JWT (verified against SUPABASE_URL/auth/v1/user).
+// Server-managed keys: ONLY after authentication succeeds, if client sends Bearer __SERVER__
+// or x-server-managed:1 or Gemini key=__SERVER__, the Edge injects the real key from Supabase Secrets.
 
 const ALLOWED_HOSTS = new Set([
   // LLM providers
@@ -69,7 +69,10 @@ const ALLOWED_ORIGINS = [
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed =
-    origin && (ALLOWED_ORIGINS.includes(origin) || /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.e2b\.app$/i.test(origin))
+    origin &&
+    (ALLOWED_ORIGINS.includes(origin) ||
+      /^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.e2b\.app$/i.test(origin) ||
+      /^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/i.test(origin))
       ? origin
       : ALLOWED_ORIGINS[0];
   return {
@@ -145,6 +148,48 @@ function injectServerKeys(targetUrl: string, headers: Record<string, string>): {
   return { url: newUrl, headers: newHeaders };
 }
 
+function safeEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function isAuthorizedRelayCaller(req: Request): Promise<boolean> {
+  const configuredToken = (Deno.env.get('RELAY_API_TOKEN') || Deno.env.get('KONKLANCER_API_TOKEN') || '').trim();
+  const headerToken = (req.headers.get('x-api-token') || '').trim();
+  const authHeader = (req.headers.get('authorization') || '').trim();
+  const bearerToken = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7).trim() : '';
+
+  if (configuredToken) {
+    if (headerToken && safeEqual(headerToken, configuredToken)) return true;
+    if (bearerToken && safeEqual(bearerToken, configuredToken)) return true;
+  }
+
+  // Fallback: verify a real Supabase user JWT if SUPABASE_URL + SUPABASE_ANON_KEY are configured
+  const supabaseUrl = (Deno.env.get('SUPABASE_URL') || '').trim().replace(/\/+$/, '');
+  const supabaseAnonKey = (Deno.env.get('SUPABASE_ANON_KEY') || '').trim();
+  if (supabaseUrl && supabaseAnonKey && bearerToken && bearerToken !== '__SERVER__' && bearerToken.split('.').length === 3) {
+    try {
+      const check = await fetch(`${supabaseUrl}/auth/v1/user`, {
+        method: 'GET',
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${bearerToken}`,
+        },
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (check.ok) return true;
+    } catch {
+      // fail closed
+    }
+  }
+
+  return false;
+}
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get('origin');
 
@@ -154,6 +199,19 @@ Deno.serve(async (req: Request) => {
 
   if (req.method !== 'POST') {
     return json({ ok: false, error: 'Method not allowed — POST only' }, 405, origin);
+  }
+
+  // Fail closed: reject unauthenticated callers before reading target_url or injecting secrets.
+  if (!(await isAuthorizedRelayCaller(req))) {
+    return json(
+      {
+        ok: false,
+        code: 'RELAY_AUTH_REQUIRED',
+        error: 'Authentication required (valid x-api-token or Supabase user JWT).',
+      },
+      401,
+      origin,
+    );
   }
 
   let body: any;

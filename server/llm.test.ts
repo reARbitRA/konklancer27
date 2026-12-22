@@ -324,3 +324,184 @@ test('runEndpointDiagnosticServer runs multi-stage probe and reports healthy and
   assert.ok(authErr.remediation.length > 0);
 });
 
+test('arena detection, env-key parity, finite cache TTL, and keyless header omission work cleanly', async () => {
+  const { detectProviderFromKeyOrEndpoint, normalizeCustomLLM, readLLMConfig, scanModels } = await import('./llm');
+  const { isLLMRelayAllowedHost, isRequestAuthorizedByApiToken, summarizeServerAiStatus } = await import('../shared/llmHosts');
+  const { FREE_API_PROVIDERS } = await import('../src/services/freeProvidersCatalog');
+
+  // 1. Arena auto-detection and mismatched endpoint/model recovery
+  assert.equal(detectProviderFromKeyOrEndpoint(undefined, 'https://api.arena.ai/v1', 'arena-test'), 'arena');
+  const normArena = normalizeCustomLLM({
+    provider: 'arena',
+    endpoint: 'https://openrouter.ai/api/v1',
+    apiKey: 'arena-key-123',
+    model: 'meta-llama/llama-3.3-70b-instruct:free',
+  });
+  assert.equal(normArena?.provider, 'arena');
+  assert.equal(normArena?.endpoint, 'https://api.arena.ai/v1');
+  assert.equal(normArena?.model, 'arena-auto');
+
+  // 2. readLLMConfig parity for all env provider keys + finite cacheTtlMs
+  const dsCfg = readLLMConfig({ DEEPSEEK_API_KEY: 'sk-ds-test' });
+  assert.ok(dsCfg?.directCustom);
+  assert.equal(dsCfg?.directCustom?.endpoint, 'https://api.deepseek.com/v1');
+  assert.equal(Number.isFinite(dsCfg!.cacheTtlMs), true);
+  assert.equal(dsCfg!.cacheTtlMs, 1440 * 60_000);
+
+  assert.equal(readLLMConfig({ MISTRAL_API_KEY: 'ms-test' })?.directCustom?.endpoint, 'https://api.mistral.ai/v1');
+  assert.equal(readLLMConfig({ CEREBRAS_API_KEY: 'cb-test' })?.directCustom?.endpoint, 'https://api.cerebras.ai/v1');
+  assert.equal(readLLMConfig({ HUGGINGFACE_API_KEY: 'hf-test' })?.directCustom?.endpoint, 'https://router.huggingface.co/v1');
+  assert.equal(readLLMConfig({ GEMINI_KEY_P2: 'AIzaP2Test' })?.directCustom?.provider, 'gemini');
+  assert.equal(readLLMConfig({ AGNES_API_KEY: 'ag-test' })?.directCustom?.provider, 'custom');
+
+  // 3. Keyless OVHcloud endpoint omits Authorization header in callLLM and scanModels
+  let seenAuthCall: string | undefined = 'SENTINEL';
+  const fakeOvhCall: any = async (_url: string, init?: RequestInit) => {
+    const h = new Headers(init?.headers);
+    seenAuthCall = h.get('authorization') ?? undefined;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => okBody('Qwen3.8-27B', 'ok'),
+    };
+  };
+  await callLLM(
+    { taskType: 'general', prompt: 'hi' },
+    null,
+    fakeOvhCall,
+    { endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', apiKey: '', model: 'Qwen3.8-27B' },
+  );
+  assert.equal(seenAuthCall, undefined);
+
+  let seenAuthScan: string | undefined = 'SENTINEL';
+  const fakeOvhScan: any = async (_url: string, init?: RequestInit) => {
+    const h = new Headers(init?.headers);
+    seenAuthScan = h.get('authorization') ?? undefined;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [{ id: 'Qwen3.8-27B' }] }),
+    };
+  };
+  const scanRes = await scanModels({ endpoint: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', apiKey: '' }, fakeOvhScan);
+  assert.equal(scanRes.success, true);
+  assert.equal(seenAuthScan, undefined);
+
+  // 4. Shared relay allow-list covers every host in FREE_API_PROVIDERS
+  for (const p of FREE_API_PROVIDERS) {
+    const normalized = p.endpoint.replace('<ACCOUNT_ID>', 'acct');
+    const host = new URL(normalized).hostname;
+    assert.equal(isLLMRelayAllowedHost(host), true, `Expected relay allow-list to include ${host}`);
+  }
+
+  // 5. Shared API token auth & status summary helpers
+  assert.equal(isRequestAuthorizedByApiToken({ 'x-api-token': 'secret-token-123' }, { KONKLANCER_API_TOKEN: 'secret-token-123' }), true);
+  assert.equal(isRequestAuthorizedByApiToken({ 'x-api-token': 'wrong-token' }, { KONKLANCER_API_TOKEN: 'secret-token-123' }), false);
+  assert.equal(isRequestAuthorizedByApiToken({}, { KONKLANCER_API_TOKEN: 'secret-token-123' }), false);
+  const summary = summarizeServerAiStatus({ DEEPSEEK_API_KEY: 'sk-ds' });
+  assert.equal(summary.configured, true);
+  assert.equal(summary.activeCount, 1);
+  assert.equal(summary.providers.deepseek, true);
+});
+
+test('callLLM auto-discovers an allowed workspace chat model on HTTP 403 model not allowed', async () => {
+  const seenModels: string[] = [];
+  let scanCalls = 0;
+  const fakeFetch: any = async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/models')) {
+      scanCalls += 1;
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            { id: 'text-embedding-3-small' },
+            { id: 'whisper-1' },
+            { id: 'allowed-chat-model' },
+          ],
+        }),
+      };
+    }
+    const body = JSON.parse(String(init?.body || '{}'));
+    seenModels.push(body.model);
+    if (body.model === 'gpt-4o-mini') {
+      return {
+        ok: false,
+        status: 403,
+        text: async () => JSON.stringify({ error: { message: 'model not allowed for this workspace' } }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => okBody(body.model, 'workspace recovery ok'),
+    };
+  };
+
+  const res = await callLLM(
+    { taskType: 'general', prompt: 'hello' },
+    null,
+    fakeFetch,
+    {
+      provider: 'custom',
+      endpoint: 'https://api.example-proxy.com/v1',
+      apiKey: 'sk-workspace-key',
+      model: 'gpt-4o-mini',
+    },
+  );
+  assert.equal(scanCalls, 1);
+  assert.deepEqual(seenModels, ['gpt-4o-mini', 'allowed-chat-model']);
+  assert.equal(res.model, 'allowed-chat-model');
+  assert.equal(res.text, 'workspace recovery ok');
+});
+
+test('callLLM skips response_format for Claude models and recovers from output_config.format.schema 400', async () => {
+  const bodies: any[] = [];
+  const claudeFetch: any = async (_url: string, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body || '{}')));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => okBody('claude-fable-5-2', '{"ok":true}'),
+    };
+  };
+  await callLLM(
+    { taskType: 'general', prompt: 'return json', json: true },
+    null,
+    claudeFetch,
+    { provider: 'arena', endpoint: 'https://api.arena.ai/v1', apiKey: 'sk-test', model: 'claude-fable-5-2' },
+  );
+  assert.equal(bodies[0].response_format, undefined);
+
+  let attempts = 0;
+  const schemaErrFetch: any = async (_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body || '{}'));
+    attempts += 1;
+    if (attempts === 1) {
+      assert.ok(body.response_format);
+      return {
+        ok: false,
+        status: 400,
+        text: async () => JSON.stringify({
+          error: { message: "output_config.format.schema: For 'object' type, 'additionalProperties' must be explicitly set to false" },
+        }),
+      };
+    }
+    assert.equal(body.response_format, undefined);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => okBody('custom-model', '{"ok":true}'),
+    };
+  };
+  const recovered = await callLLM(
+    { taskType: 'general', prompt: 'return json', json: true },
+    null,
+    schemaErrFetch,
+    { provider: 'custom', endpoint: 'https://api.example-proxy.com/v1', apiKey: 'sk-test', model: 'custom-model' },
+  );
+  assert.equal(attempts, 2);
+  assert.equal(recovered.text, '{"ok":true}');
+});
+
+

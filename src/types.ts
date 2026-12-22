@@ -8,7 +8,7 @@ export type JobCategoryTag = string;
 
 export type RelevanceTier = 'prime' | 'digital' | 'junk';
 
-export type LLMProviderId = 'openrouter' | 'gemini' | 'groq' | 'openai' | 'ollama' | 'custom';
+export type LLMProviderId = 'arena' | 'openrouter' | 'gemini' | 'groq' | 'openai' | 'ollama' | 'custom';
 
 export type DeliverableBlueprintMode =
   | 'auto'

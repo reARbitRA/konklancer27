@@ -116,7 +116,7 @@ export function detectProviderFromKeyOrEndpoint(
   rawApiKey?: string,
 ): Exclude<ProviderKind, 'gateway'> {
   const key = (rawApiKey || '').trim();
-  const ep = normalizeEndpointBase(rawEndpoint);
+  const ep = normalizeEndpointBase(rawEndpoint).toLowerCase();
   const prov = (rawProvider || '').trim().toLowerCase();
 
   // Key prefixes are unambiguous and fix the common case where a user pastes a Gemini/Groq/OpenRouter
@@ -125,44 +125,82 @@ export function detectProviderFromKeyOrEndpoint(
   if (key.startsWith('gsk_')) return 'groq';
   if (key.startsWith('sk-or-')) return 'openrouter';
 
+  if (prov === 'arena' || prov === 'gemini' || prov === 'groq' || prov === 'openrouter') {
+    return prov;
+  }
+
   if (ep.includes('generativelanguage.googleapis.com')) return 'gemini';
+  if (ep.includes('api.arena.ai')) return 'arena';
   if (ep.includes('api.groq.com')) return 'groq';
   if (ep.includes('openrouter.ai')) return 'openrouter';
 
-  if (prov === 'gemini' || prov === 'groq' || prov === 'openrouter' || prov === 'custom') {
-    return prov;
-  }
+  if (prov === 'custom') return 'custom';
   if (ep) return 'custom';
   return 'openrouter';
 }
 
+export function isKeylessAllowedEndpoint(rawEndpoint?: string, rawProvider?: string): boolean {
+  const ep = (rawEndpoint || '').toLowerCase();
+  const prov = (rawProvider || '').toLowerCase();
+  return (
+    prov === 'ollama' ||
+    ep.includes(':11434') ||
+    ep.includes('ollama') ||
+    ep.includes('oai.endpoints.kepler.ai.cloud.ovh.net')
+  );
+}
+
 export function normalizeCustomLLM(custom?: CustomLLMInput | null): Required<CustomLLMInput> | null {
-  if (!custom?.apiKey || !custom.apiKey.trim()) return null;
-  const apiKey = custom.apiKey.trim();
-  const provider = detectProviderFromKeyOrEndpoint(custom.provider, custom.endpoint, apiKey);
+  if (!custom) return null;
+  const rawKey = (custom.apiKey || '').trim();
+  const keyless = isKeylessAllowedEndpoint(custom.endpoint, custom.provider);
+  if (!rawKey && !keyless) return null;
+  const apiKey = rawKey || (custom.provider === 'ollama' || (custom.endpoint || '').includes(':11434') ? 'ollama' : 'no-key');
+  const provider = detectProviderFromKeyOrEndpoint(custom.provider, custom.endpoint, rawKey);
   const rawEp = normalizeEndpointBase(custom.endpoint);
 
   // If the user switched key types (e.g. AIza... while endpoint still said openrouter.ai), reset endpoint to match provider.
   let endpoint = rawEp || PROVIDER_DEFAULTS[provider].endpoint;
+  const epLower = endpoint.toLowerCase();
   if (
     provider === 'gemini' &&
-    (!endpoint ||
-      endpoint.includes('openrouter.ai') ||
-      endpoint.includes('api.groq.com') ||
-      endpoint.includes('api.openai.com'))
+    (!epLower ||
+      epLower.includes('openrouter.ai') ||
+      epLower.includes('api.groq.com') ||
+      epLower.includes('api.openai.com') ||
+      epLower.includes('api.arena.ai'))
   ) {
     endpoint = PROVIDER_DEFAULTS.gemini.endpoint;
-  } else if (provider === 'groq' && (endpoint.includes('openrouter.ai') || endpoint.includes('googleapis.com'))) {
+  } else if (
+    provider === 'arena' &&
+    (!epLower ||
+      epLower.includes('openrouter.ai') ||
+      epLower.includes('api.groq.com') ||
+      epLower.includes('googleapis.com') ||
+      epLower.includes('api.openai.com'))
+  ) {
+    endpoint = PROVIDER_DEFAULTS.arena.endpoint;
+  } else if (
+    provider === 'groq' &&
+    (epLower.includes('openrouter.ai') || epLower.includes('googleapis.com') || epLower.includes('api.arena.ai'))
+  ) {
     endpoint = PROVIDER_DEFAULTS.groq.endpoint;
-  } else if (provider === 'openrouter' && (endpoint.includes('api.groq.com') || endpoint.includes('googleapis.com'))) {
+  } else if (
+    provider === 'openrouter' &&
+    (epLower.includes('api.groq.com') || epLower.includes('googleapis.com') || epLower.includes('api.arena.ai'))
+  ) {
     endpoint = PROVIDER_DEFAULTS.openrouter.endpoint;
   }
 
   let model = sanitizeModelId(custom.model);
   if (provider === 'gemini') {
     model = normalizeGeminiModelId(model);
+  } else if (provider === 'arena') {
+    if (!model || model.includes(':free') || model.startsWith('openrouter/') || model.startsWith('gemini-')) {
+      model = PROVIDER_DEFAULTS.arena.defaultModel;
+    }
   } else if (provider === 'groq') {
-    if (!model || model.includes(':free') || model.startsWith('meta-llama/') || model.startsWith('gemini-')) {
+    if (!model || model.includes(':free') || model.startsWith('openrouter/') || model.startsWith('meta-llama/') || model.startsWith('gemini-')) {
       model = PROVIDER_DEFAULTS.groq.defaultModel;
     }
   } else if (!model) {
@@ -173,10 +211,13 @@ export function normalizeCustomLLM(custom?: CustomLLMInput | null): Required<Cus
 }
 
 export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig | null {
-  const timeoutMs = Math.max(1000, Number(env.KONKRED_TIMEOUT_MS) || 45_000);
+  const timeoutMs = Math.max(1000, Number(env.KONKRED_TIMEOUT_MS) || 120_000);
   const privacy: Privacy = env.KONKRED_PRIVACY === 'strict' ? 'strict' : 'any';
   const cacheDir = env.KONKRED_CACHE_DIR === '' ? null : env.KONKRED_CACHE_DIR || path.join('data', 'ai-cache');
-  const cacheTtlMs = Math.max(0, (Number(env.KONKRED_CACHE_TTL_MINUTES) ?? 1440) * 60_000);
+  const rawTtl = env.KONKRED_CACHE_TTL_MINUTES !== undefined && env.KONKRED_CACHE_TTL_MINUTES !== ''
+    ? Number(env.KONKRED_CACHE_TTL_MINUTES)
+    : Number.NaN;
+  const cacheTtlMs = Number.isFinite(rawTtl) ? Math.max(0, rawTtl * 60_000) : 1440 * 60_000;
 
   const gatewayKey = env.KONKRED_API_KEY?.trim();
   if (gatewayKey) {
@@ -190,8 +231,14 @@ export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig |
     };
   }
 
-  // Fallback to direct provider keys injected by AI Studio / VPS .env when KONKRED_API_KEY is not set
-  const geminiKey = (env.GEMINI_API_KEY || env.GOOGLE_API_KEY)?.trim();
+  // Fallback to direct provider keys injected by runtime environment or VPS .env when KONKRED_API_KEY is not set
+  const geminiKey = (
+    env.GEMINI_API_KEY ||
+    env.GOOGLE_API_KEY ||
+    env.GEMINI_KEY_P3 ||
+    env.GEMINI_KEY_P2 ||
+    env.GEMINI_KEY_P1
+  )?.trim();
   if (geminiKey) {
     return {
       gatewayUrl: PROVIDER_DEFAULTS.gemini.endpoint,
@@ -263,10 +310,87 @@ export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig |
     };
   }
 
-  const openAIKey = env.OPENAI_API_KEY?.trim();
-  if (openAIKey) {
+  const deepseekKey = env.DEEPSEEK_API_KEY?.trim();
+  if (deepseekKey) {
+    const endpoint = 'https://api.deepseek.com/v1';
     return {
-      gatewayUrl: PROVIDER_DEFAULTS.custom.endpoint,
+      gatewayUrl: endpoint,
+      apiKey: deepseekKey,
+      timeoutMs,
+      privacy,
+      cacheDir,
+      cacheTtlMs,
+      directCustom: {
+        provider: 'custom',
+        endpoint,
+        apiKey: deepseekKey,
+        model: env.DEEPSEEK_MODEL?.trim() || 'deepseek-chat',
+      },
+    };
+  }
+
+  const mistralKey = env.MISTRAL_API_KEY?.trim();
+  if (mistralKey) {
+    const endpoint = 'https://api.mistral.ai/v1';
+    return {
+      gatewayUrl: endpoint,
+      apiKey: mistralKey,
+      timeoutMs,
+      privacy,
+      cacheDir,
+      cacheTtlMs,
+      directCustom: {
+        provider: 'custom',
+        endpoint,
+        apiKey: mistralKey,
+        model: env.MISTRAL_MODEL?.trim() || 'mistral-small-latest',
+      },
+    };
+  }
+
+  const cerebrasKey = env.CEREBRAS_API_KEY?.trim();
+  if (cerebrasKey) {
+    const endpoint = 'https://api.cerebras.ai/v1';
+    return {
+      gatewayUrl: endpoint,
+      apiKey: cerebrasKey,
+      timeoutMs,
+      privacy,
+      cacheDir,
+      cacheTtlMs,
+      directCustom: {
+        provider: 'custom',
+        endpoint,
+        apiKey: cerebrasKey,
+        model: env.CEREBRAS_MODEL?.trim() || 'gpt-oss-120b',
+      },
+    };
+  }
+
+  const huggingFaceKey = env.HUGGINGFACE_API_KEY?.trim();
+  if (huggingFaceKey) {
+    const endpoint = 'https://router.huggingface.co/v1';
+    return {
+      gatewayUrl: endpoint,
+      apiKey: huggingFaceKey,
+      timeoutMs,
+      privacy,
+      cacheDir,
+      cacheTtlMs,
+      directCustom: {
+        provider: 'custom',
+        endpoint,
+        apiKey: huggingFaceKey,
+        model: env.HUGGINGFACE_MODEL?.trim() || 'Qwen/Qwen3-8B',
+      },
+    };
+  }
+
+  const openAIKey = (env.OPENAI_API_KEY || env.AGNES_API_KEY)?.trim();
+  if (openAIKey) {
+    const endpoint = normalizeEndpointBase(env.OPENAI_BASE_URL) || PROVIDER_DEFAULTS.custom.endpoint;
+    return {
+      gatewayUrl: endpoint,
       apiKey: openAIKey,
       timeoutMs,
       privacy,
@@ -274,7 +398,7 @@ export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig |
       cacheTtlMs,
       directCustom: {
         provider: 'custom',
-        endpoint: normalizeEndpointBase(env.OPENAI_BASE_URL) || PROVIDER_DEFAULTS.custom.endpoint,
+        endpoint,
         apiKey: openAIKey,
         model: env.OPENAI_MODEL?.trim() || PROVIDER_DEFAULTS.custom.defaultModel,
       },
@@ -340,6 +464,33 @@ export interface LLMResult {
 }
 
 const MAX_RETRIES = 2;
+const RECOVERED_MODEL_TTL_MS = 15 * 60_000;
+const recoveredWorkspaceModelCache = new Map<string, { model: string; expiresAt: number }>();
+
+function recoveredModelCacheKey(endpoint: string, apiKey: string, model: string): string {
+  const keyHash = crypto.createHash('sha256').update(apiKey || '').digest('hex').slice(0, 12);
+  return `${normalizeEndpointBase(endpoint).toLowerCase()}|${keyHash}|${model.trim().toLowerCase()}`;
+}
+
+function getRecoveredWorkspaceModel(endpoint: string, apiKey: string, model: string): string | null {
+  const key = recoveredModelCacheKey(endpoint, apiKey, model);
+  const hit = recoveredWorkspaceModelCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    recoveredWorkspaceModelCache.delete(key);
+    return null;
+  }
+  return hit.model;
+}
+
+function setRecoveredWorkspaceModel(endpoint: string, apiKey: string, failedModel: string, workingModel: string): void {
+  if (!workingModel || workingModel === failedModel) return;
+  const key = recoveredModelCacheKey(endpoint, apiKey, failedModel);
+  recoveredWorkspaceModelCache.set(key, {
+    model: workingModel,
+    expiresAt: Date.now() + RECOVERED_MODEL_TTL_MS,
+  });
+}
 
 export async function callLLM(
   req: LLMRequest,
@@ -347,7 +498,15 @@ export async function callLLM(
   fetchImpl: typeof fetch = fetch,
   customLLM?: CustomLLMInput | null,
 ): Promise<LLMResult> {
-  const normalizedCustom = normalizeCustomLLM(customLLM) ?? normalizeCustomLLM(cfg?.directCustom);
+  const rawNormalizedCustom = normalizeCustomLLM(customLLM) ?? normalizeCustomLLM(cfg?.directCustom);
+  const cachedRecoveredModel = rawNormalizedCustom
+    ? getRecoveredWorkspaceModel(rawNormalizedCustom.endpoint, rawNormalizedCustom.apiKey, rawNormalizedCustom.model)
+    : null;
+  const normalizedCustom = rawNormalizedCustom
+    ? cachedRecoveredModel
+      ? { ...rawNormalizedCustom, model: cachedRecoveredModel }
+      : rawNormalizedCustom
+    : null;
   const useCustom = Boolean(normalizedCustom);
 
   if (!useCustom && !cfg) {
@@ -358,7 +517,7 @@ export async function callLLM(
     );
   }
 
-  const effectiveTimeout = cfg?.timeoutMs || 45_000;
+  const effectiveTimeout = cfg?.timeoutMs || 120_000;
   const effectiveCacheDir = cfg?.cacheDir === undefined ? path.join('data', 'ai-cache') : cfg.cacheDir;
   const effectiveCacheTtl = cfg?.cacheTtlMs ?? 1440 * 60_000;
 
@@ -382,8 +541,10 @@ export async function callLLM(
     url = `${base}/chat/completions`;
     headers = {
       'content-type': 'application/json',
-      authorization: `Bearer ${normalizedCustom.apiKey}`,
     };
+    if (normalizedCustom.apiKey && normalizedCustom.apiKey !== 'no-key' && normalizedCustom.apiKey !== 'ollama') {
+      headers.authorization = `Bearer ${normalizedCustom.apiKey}`;
+    }
     if (isOpenRouter) {
       headers['HTTP-Referer'] = 'https://konklancer.local';
       headers['X-Title'] = 'KonkLancer Studio';
@@ -430,9 +591,13 @@ export async function callLLM(
         : [primaryModel];
 
   let lastError: LLMError | null = null;
+  let didDiscoverModels = false;
+  const triedModels = new Set<string>();
+  const discoveredHint: string[] = [];
 
   for (let mIdx = 0; mIdx < modelCandidates.length; mIdx++) {
     const candidateModel = modelCandidates[mIdx];
+    triedModels.add(candidateModel);
     const isLastCandidate = mIdx === modelCandidates.length - 1;
 
     // Reasoning/free models need enough token headroom to emit final content after chain-of-thought.
@@ -441,15 +606,15 @@ export async function callLLM(
       ? Math.max(req.maxTokens ?? 2048, isReasoningModel ? 4096 : 512)
       : req.maxTokens;
 
+    const sendJsonFormat =
+      Boolean(req.json) && !shouldSkipResponseFormat(candidateModel, normalizedCustom?.provider);
     const body: Record<string, unknown> = normalizedCustom
       ? {
           model: candidateModel,
           messages,
           temperature: req.temperature ?? 0.3,
           ...(safeMaxTokens ? { max_tokens: safeMaxTokens } : {}),
-          ...(req.json && !candidateModel.endsWith(':free') && candidateModel !== 'openrouter/free'
-            ? { response_format: { type: 'json_object' } }
-            : {}),
+          ...(sendJsonFormat ? { response_format: { type: 'json_object' } } : {}),
         }
       : {
           taskType: req.taskType,
@@ -485,6 +650,41 @@ export async function callLLM(
 
       if (res.status === 401 || res.status === 403) {
         const errTxt = await safeErrorMessage(res);
+        const modelDenied =
+          Boolean(normalizedCustom) &&
+          normalizedCustom?.provider !== 'gemini' &&
+          res.status === 403 &&
+          isModelAccessDenied(errTxt);
+
+        if (modelDenied) {
+          if (!didDiscoverModels && normalizedCustom) {
+            didDiscoverModels = true;
+            try {
+              const discovered = await scanModels(normalizedCustom, fetchImpl);
+              if (discovered.success && discovered.models.length > 0) {
+                const extras = discovered.models
+                  .map((m) => m.id)
+                  .filter((id) => id && !triedModels.has(id) && !modelCandidates.includes(id) && isLikelyChatModel(id))
+                  .slice(0, 5);
+                discoveredHint.push(...extras);
+                modelCandidates.push(...extras);
+              }
+            } catch {
+              // ignore discovery failure and surface clear error below
+            }
+          }
+          const hint = discoveredHint.length
+            ? ` مدل‌های مجاز کشف‌شده: ${discoveredHint.slice(0, 4).join(', ')}.`
+            : '';
+          lastError = new LLMError(
+            'AI_AUTH',
+            502,
+            `مدل «${candidateModel}» برای این Workspace مجاز نیست (HTTP 403)${errTxt ? `: ${errTxt}` : ''}.${hint}`,
+          );
+          if (mIdx < modelCandidates.length - 1) break;
+          throw lastError;
+        }
+
         throw new LLMError(
           'AI_AUTH',
           502,
@@ -494,8 +694,8 @@ export async function callLLM(
 
       if (res.status === 400) {
         const errTxt = await safeErrorMessage(res);
-        // Automatic recovery if upstream free model rejects response_format
-        if (body.response_format && (errTxt.toLowerCase().includes('response_format') || errTxt.toLowerCase().includes('json') || errTxt.toLowerCase().includes('support'))) {
+        // Automatic recovery if upstream rejects response_format (incl. Anthropic output_config.format.schema)
+        if (body.response_format && isJsonFormatError(errTxt)) {
           delete body.response_format;
           continue;
         }
@@ -589,12 +789,44 @@ export async function callLLM(
         throw lastError;
       }
 
+      if (normalizedCustom && rawNormalizedCustom && didDiscoverModels && model !== rawNormalizedCustom.model) {
+        setRecoveredWorkspaceModel(rawNormalizedCustom.endpoint, rawNormalizedCustom.apiKey, rawNormalizedCustom.model, model);
+      }
       if (req.cacheKey) writeCache(effectiveCacheDir, `${modelCacheSalt}:${req.cacheKey}`, { text, model });
       return { text, model, cached: false, provider: normalizedCustom?.provider ?? 'gateway' };
     }
   }
 
   throw lastError ?? new LLMError('AI_UNAVAILABLE', 502, 'پاسخی از سرویس هوش مصنوعی دریافت نشد.');
+}
+
+function shouldSkipResponseFormat(modelId: string, provider?: string): boolean {
+  const lower = (modelId || '').toLowerCase();
+  if (lower.endsWith(':free') || lower === 'openrouter/free') return true;
+  if (lower.includes('claude') || lower.includes('anthropic')) return true;
+  if (provider === 'arena' && lower === 'arena-auto') return true;
+  return false;
+}
+
+function isJsonFormatError(detail: string): boolean {
+  if (!detail) return false;
+  return /response_format|output_config|additionalproperties|json_object|json_schema|structured|schema|format|json|support/i.test(
+    detail,
+  );
+}
+
+function isModelAccessDenied(detail: string): boolean {
+  if (!detail) return false;
+  return /model\s+(not\s+allowed|not\s+found|is\s+not\s+available|does\s+not\s+exist|access|disabled|restricted|forbidden)|not\s+allowed\s+for\s+this\s+workspace|does\s+not\s+have\s+access\s+to\s+model|model_not_found|permission.*model/i.test(
+    detail,
+  );
+}
+
+function isLikelyChatModel(modelId: string): boolean {
+  const lower = modelId.toLowerCase();
+  return !/(^|[-_/])(whisper|embed|embedding|embeddings|tts|speech|audio|realtime|transcribe|image|imagen|dall-e|moderation|rerank|guard|vision-only|flux|sdxl|veo|sora)([-_/]|$)/i.test(
+    lower,
+  );
 }
 
 async function safeErrorMessage(res: Response): Promise<string> {
@@ -683,8 +915,15 @@ export async function scanModels(
 
     // 2. OpenRouter Models Scan (detect `:free` and pricing === "0")
     if (provider === 'openrouter') {
+      const orHeaders: Record<string, string> = {
+        'HTTP-Referer': 'https://konklancer.local',
+        'X-Title': 'KonkLancer Studio',
+      };
+      if (apiKey && apiKey !== 'no-key' && apiKey !== 'ollama') {
+        orHeaders.Authorization = `Bearer ${apiKey}`;
+      }
       const res = await fetchImpl(`${endpoint}/models`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
+        headers: orHeaders,
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) {
@@ -730,9 +969,13 @@ export async function scanModels(
       };
     }
 
-    // 3. Groq / OpenAI / Compatible Endpoint Scan
+    // 3. Groq / Arena / OpenAI / Compatible Endpoint Scan
+    const scanHeaders: Record<string, string> = {};
+    if (apiKey && apiKey !== 'no-key' && apiKey !== 'ollama') {
+      scanHeaders.Authorization = `Bearer ${apiKey}`;
+    }
     const res = await fetchImpl(`${endpoint}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: scanHeaders,
       signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
@@ -742,17 +985,21 @@ export async function scanModels(
     const data: any = await res.json();
     const rawModels: any[] = data?.data || (Array.isArray(data) ? data : []);
     const isGroq = provider === 'groq';
-    const models: DiscoveredModel[] = rawModels.map((m) => {
-      const id = typeof m === 'string' ? m : m.id || m.name;
-      return {
-        id,
-        name: `${id}${isGroq ? ' [رایگان در پلن Groq / Free Tier]' : ''}`,
-        isFree: isGroq,
-        contextLength: m?.context_window || m?.context_length,
-      };
-    });
+    const isArena = provider === 'arena';
+    const models: DiscoveredModel[] = rawModels
+      .map((m) => {
+        const id = typeof m === 'string' ? m : m?.id || m?.name || '';
+        return {
+          id,
+          name: `${id}${isGroq ? ' [رایگان در پلن Groq / Free Tier]' : ''}`,
+          isFree: isGroq,
+          contextLength: m?.context_window || m?.context_length,
+        };
+      })
+      .filter((m) => Boolean(m.id));
 
     const preferred =
+      (isArena ? models.find((m) => m.id === 'arena-auto') : undefined) ||
       models.find((m) => m.id.includes('llama-3.3-70b')) ||
       models.find((m) => m.id.includes('gpt-4o-mini')) ||
       models[0];
@@ -1168,7 +1415,9 @@ export async function runEndpointDiagnosticServer(
       }
     } else {
       const headers: Record<string, string> = {};
-      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      if (apiKey && apiKey !== 'no-key' && apiKey !== 'ollama') {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
       const mRes = await fetchImpl(`${resolvedEndpoint}/models`, {
         method: 'GET',
         headers,
@@ -1222,7 +1471,11 @@ export async function runEndpointDiagnosticServer(
         discoveredModelsCount = sampleModels.length;
         freeModelsCount = sampleModels.filter((m) => m.isFree).length;
         if (!input.model && sampleModels.length > 0) {
-          resolvedModel = (sampleModels.find((m) => m.isFree) || sampleModels[0]).id;
+          resolvedModel = (
+            (detectedProvider === 'arena' ? sampleModels.find((m) => m.id === 'arena-auto') : undefined) ||
+            sampleModels.find((m) => m.isFree) ||
+            sampleModels[0]
+          ).id;
         }
         steps.push({
           id: 'models',
@@ -1313,7 +1566,7 @@ export async function runEndpointDiagnosticServer(
             ? 'RATE_LIMITED'
             : code === 'AI_TIMEOUT'
               ? 'TIMEOUT'
-              : /404|model/i.test(String(err?.message || ''))
+              : /404|model.*not found|does not exist/i.test(String(err?.message || ''))
                 ? 'MODEL_NOT_FOUND'
                 : 'NETWORK_ERROR';
       return {

@@ -8,7 +8,7 @@ const SUPABASE_ANON_JWT =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3dXl1aGpraXRjbmVrcHdtb21sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTIzNTgwMzYsImV4cCI6MjEwNzkzNDAzNn0.KnWmpopGmuhdeQ5x6sOUfa7pBqeqN57oJhzBSlkuzzs';
 
 /** Existing read-only scanner page relay; never used for LLM inference. */
-const EDGE_FUNCTION_BASE = `${SUPABASE_BASE_URL}/functions/konklancer-relay`;
+const EDGE_FUNCTION_BASE = `${SUPABASE_BASE_URL}/functions/v1/konklancer-relay`;
 
 function supabaseHeaders(): Record<string, string> {
   return {
@@ -21,20 +21,24 @@ function supabaseHeaders(): Record<string, string> {
 export async function fetchPageViaCloudRelay(targetUrl: string): Promise<{ ok: boolean; status: number; html: string }> {
   // Prefer telegram.me over t.me to avoid 302 app-redirect HTML stub
   const normalizedUrl = targetUrl.replace(/^https?:\/\/t\.me\/s\//i, 'https://telegram.me/s/');
-  const res = await fetch(EDGE_FUNCTION_BASE, {
-    method: 'POST',
-    headers: supabaseHeaders(),
-    body: JSON.stringify({ target_url: normalizedUrl, mode: 'page' }),
-  });
-  if (!res.ok) {
-    return { ok: false, status: res.status, html: '' };
+  try {
+    const res = await fetch(EDGE_FUNCTION_BASE, {
+      method: 'POST',
+      headers: supabaseHeaders(),
+      body: JSON.stringify({ target_url: normalizedUrl, mode: 'page' }),
+    });
+    if (!res.ok) {
+      return { ok: false, status: res.status, html: '' };
+    }
+    const data = await res.json().catch(() => null);
+    return {
+      ok: Boolean(data?.ok && data?.html),
+      status: Number(data?.status || 0),
+      html: String(data?.html || ''),
+    };
+  } catch {
+    return { ok: false, status: 0, html: '' };
   }
-  const data = await res.json();
-  return {
-    ok: Boolean(data?.ok && data?.html),
-    status: Number(data?.status || 0),
-    html: String(data?.html || ''),
-  };
 }
 
 

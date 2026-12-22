@@ -98,6 +98,12 @@ describe('KonkLancer v3 — 6-Part Overhaul Verification Suite', () => {
     assert.equal(candidates[0].id, 'k-groq');
     assert.equal(candidates[0].model, 'deepseek-r1-distill-llama-70b');
     assert.equal(candidates[1].id, 'k-gemini');
+
+    // Deleting the last profile clears legacy storage so it cannot resurrect on reload
+    writeKeyVault([], '', true);
+    assert.equal(localStorage.getItem('freelanceflow_custom_llm'), null);
+    const reloaded = readKeyVault();
+    assert.equal(reloaded.profiles.length, 0);
   });
 
   it('4. Binary PKZIP Builder generates valid ZIP archive with PK\\x03\\x04 header and full content', async () => {

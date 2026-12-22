@@ -368,7 +368,7 @@ export const LiveModelSwitcher: React.FC<LiveModelSwitcherProps> = ({ onOpenFull
                         </div>
                         <div className="flex items-center gap-2 shrink-0 mr-2">
                           <span className="text-[10.5px] font-mono text-[var(--text-muted)] tabular-nums" dir="ltr">
-                            …{k.apiKey.slice(-4)}
+                            {k.apiKey && k.apiKey !== 'no-key' && k.apiKey !== 'ollama' ? `…${k.apiKey.slice(-4)}` : 'keyless'}
                           </span>
                           {isSelected && <Check className="w-4 h-4 text-emerald-500" />}
                         </div>

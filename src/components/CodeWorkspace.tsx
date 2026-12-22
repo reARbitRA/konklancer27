@@ -26,15 +26,17 @@ import {
   Terminal,
   Compass,
   Lock,
+  History,
 } from 'lucide-react';
 import { ArchitecturePlan, DeliverableBlueprintMode, FreelanceJob } from '../types';
 import {
   BLUEPRINT_MODES,
   DeliveryProgressState,
+  StudioEditScope,
   buildExecutiveClientDocumentHtml,
   detectOptimalBlueprintMode,
   generateEnterpriseDeliverablePackage,
-  refineSingleDeliverableFile,
+  refineProjectWithScope,
 } from '../services/deliveryEngine';
 import { assertPlanApprovedForGeneration } from '../services/architecturePlanner';
 import {
@@ -42,6 +44,23 @@ import {
   ServerVerificationEvidence,
   runArbiterQualityGate,
 } from '../services/arbiterEngine';
+import {
+  StudioProjectRecord,
+  createCheckpoint,
+  createProjectFromBrief,
+  createProjectFromJob,
+  deleteCheckpoint,
+  deleteStudioProject,
+  listStudioProjects,
+  restoreCheckpoint,
+  studioProjectToJob,
+  upsertStudioProject,
+} from '../services/studioProjectStore';
+import {
+  StudioPatchProposal,
+  applyPatchProposal,
+  buildPatchProposal,
+} from '../utils/studioDiff';
 import { hasConfiguredBrowserKey, isStandaloneClientMode } from '../services/browserLLM';
 import { apiFetch } from '../utils/apiFetch';
 import { createZipBlob } from '../utils/zipBuilder';
@@ -54,6 +73,9 @@ import { MarkdownView } from './workspace/MarkdownView';
 import { PromptDialog } from './workspace/PromptDialog';
 import { StudioRunnerPanel } from './workspace/StudioRunnerPanel';
 import { ArchitecturePlannerPanel } from './workspace/ArchitecturePlannerPanel';
+import { PatchDiffModal } from './workspace/PatchDiffModal';
+import { CheckpointsDrawer } from './workspace/CheckpointsDrawer';
+import { StudioProjectSwitcher } from './workspace/StudioProjectSwitcher';
 import { buildFileTree, isValidFilePath, renameFileKey, searchInFiles, LANGUAGE_LABEL, languageOf } from './workspace/fileTree';
 
 interface CodeWorkspaceProps {
@@ -62,6 +84,7 @@ interface CodeWorkspaceProps {
   onUpdateJobFiles?: (jobId: string, files: Record<string, string>) => void;
   onOpenGitHubPush?: (job: FreelanceJob, files: Record<string, string>) => void;
   onUpdateJobRepoUrl?: (jobId: string, repoUrl: string) => void;
+  onSelectLinkedJob?: (jobId: string) => void;
   githubToken?: string;
   aiAvailable?: boolean | null;
   onOpenSettings?: () => void;
@@ -76,9 +99,17 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   onUpdateJob,
   onUpdateJobFiles,
   onOpenGitHubPush,
+  onSelectLinkedJob,
   aiAvailable,
   onOpenSettings,
 }) => {
+  const [projects, setProjects] = useState<StudioProjectRecord[]>(() => listStudioProjects());
+  const [activeProjectId, setActiveProjectId] = useState<string | null>(() => {
+    const existing = listStudioProjects();
+    return existing[0]?.id || null;
+  });
+  const [standaloneMode, setStandaloneMode] = useState(false);
+
   const [mode, setMode] = useState<DeliverableBlueprintMode>('software_mvp');
   const [architectBrief, setArchitectBrief] = useState('');
   const [selectedFile, setSelectedFile] = useState<string>('');
@@ -86,8 +117,12 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState<DeliveryProgressState | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
   const [refinePrompt, setRefinePrompt] = useState('');
+  const [refineScope, setRefineScope] = useState<StudioEditScope>('active');
+  const [scopedSelectedPaths, setScopedSelectedPaths] = useState<string[]>([]);
   const [isRefining, setIsRefining] = useState(false);
+  const [pendingPatch, setPendingPatch] = useState<StudioPatchProposal | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [newFileFolder, setNewFileFolder] = useState<string | null>(null);
   const [newFileName, setNewFileName] = useState('');
@@ -108,16 +143,33 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const [runnerBadge, setRunnerBadge] = useState<{ passed: boolean; summary: string } | null>(null);
   const generateAbortRef = useRef<AbortController | null>(null);
 
+  const activeProject = useMemo(
+    () => projects.find((p) => p.id === activeProjectId) || null,
+    [projects, activeProjectId],
+  );
+
+  // Sync incoming freelance job prop with a persistent Studio project record
   useEffect(() => {
     if (!job) return;
-    setMode(job.blueprintMode && job.blueprintMode !== 'auto' ? job.blueprintMode : detectOptimalBlueprintMode(job) || defaultMode());
-    const merged = job.solutionCode || job.generatedFiles || {};
-    const keys = Object.keys(merged);
+    setStandaloneMode(false);
+    const linked = createProjectFromJob(job, detectOptimalBlueprintMode(job) || defaultMode());
+    setProjects(listStudioProjects());
+    setActiveProjectId(linked.id);
+    setMode(
+      job.blueprintMode && job.blueprintMode !== 'auto'
+        ? job.blueprintMode
+        : detectOptimalBlueprintMode(job) || defaultMode(),
+    );
+    const merged = job.solutionCode || job.generatedFiles || linked.files || {};
+    const keys = Object.keys(merged).sort();
     if (keys.length > 0) {
-      setSelectedFile((prev) => (prev && merged[prev] ? prev : keys[0]));
+      setSelectedFile((prev) => (prev && merged[prev] !== undefined ? prev : linked.activeFile && merged[linked.activeFile] !== undefined ? linked.activeFile : keys[0]));
       setViewMode(keys[0].endsWith('.md') ? 'rendered' : 'editor');
     } else setSelectedFile('');
     setErrorMessage(null);
+    setNoticeMessage(null);
+    setPendingPatch(null);
+    setScopedSelectedPaths([]);
     setEditedPaths(new Set());
     setRenameTarget(null);
     setDeleteTarget(null);
@@ -130,7 +182,21 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.id]);
 
-  const files = useMemo(() => job?.solutionCode || job?.generatedFiles || {}, [job?.solutionCode, job?.generatedFiles]);
+  // Effective job works for BOTH linked freelance jobs and standalone brief projects
+  const effectiveJob: FreelanceJob | null = useMemo(() => {
+    if (!standaloneMode && job && activeProject?.linkedJobId === job.id) {
+      return job;
+    }
+    if (activeProject) {
+      return studioProjectToJob(activeProject);
+    }
+    return job;
+  }, [standaloneMode, job, activeProject]);
+
+  const files = useMemo(
+    () => effectiveJob?.solutionCode || effectiveJob?.generatedFiles || {},
+    [effectiveJob?.solutionCode, effectiveJob?.generatedFiles],
+  );
   const fileNames = useMemo(() => Object.keys(files).sort(), [files]);
   const tree = useMemo(() => buildFileTree(files), [files]);
   const searchHits = useMemo(() => searchInFiles(files, searchQuery), [files, searchQuery]);
@@ -140,46 +206,210 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   const activeContent = activeFile ? files[activeFile] || '' : '';
   const isMarkdown = activeFile.toLowerCase().endsWith('.md');
 
-  const commit = (next: Record<string, string>, extra?: Partial<FreelanceJob>) => {
-    if (!job) return;
-    const updated: FreelanceJob = { ...job, ...extra, solutionCode: next, generatedFiles: next };
-    onUpdateJob?.(updated);
-    onUpdateJobFiles?.(job.id, next);
+  const syncProjectRecord = (nextRecord: StudioProjectRecord) => {
+    const nextList = upsertStudioProject(nextRecord);
+    setProjects(nextList);
+    setActiveProjectId(nextRecord.id);
+  };
+
+  const commit = (
+    next: Record<string, string>,
+    extra?: Partial<FreelanceJob>,
+    checkpointOverride?: StudioProjectRecord['checkpoints'],
+  ) => {
+    if (!effectiveJob) return;
+    if (activeProject) {
+      const updatedProject: StudioProjectRecord = {
+        ...activeProject,
+        blueprintMode: extra?.blueprintMode && extra.blueprintMode !== 'auto' ? extra.blueprintMode : activeProject.blueprintMode,
+        architecturePlan: extra?.architecturePlan !== undefined ? extra.architecturePlan : activeProject.architecturePlan,
+        files: { ...next },
+        activeFile: selectedFile && next[selectedFile] !== undefined ? selectedFile : Object.keys(next).sort()[0],
+        checkpoints: checkpointOverride ?? activeProject.checkpoints,
+      };
+      syncProjectRecord(updatedProject);
+    }
+    if (job && !standaloneMode && (!activeProject?.linkedJobId || activeProject.linkedJobId === job.id)) {
+      const updated: FreelanceJob = { ...job, ...extra, solutionCode: next, generatedFiles: next };
+      onUpdateJob?.(updated);
+      onUpdateJobFiles?.(job.id, next);
+    }
   };
 
   const savePlan = (nextPlan: ArchitecturePlan | undefined) => {
-    if (!job) return;
-    const updated: FreelanceJob = {
-      ...job,
-      architecturePlan: nextPlan,
-      architecturePlanStatus: nextPlan?.status,
-    };
-    onUpdateJob?.(updated);
+    if (!effectiveJob) return;
+    if (activeProject) {
+      syncProjectRecord({
+        ...activeProject,
+        architecturePlan: nextPlan,
+      });
+    }
+    if (job && !standaloneMode && (!activeProject?.linkedJobId || activeProject.linkedJobId === job.id)) {
+      const updated: FreelanceJob = {
+        ...job,
+        architecturePlan: nextPlan,
+        architecturePlanStatus: nextPlan?.status,
+      };
+      onUpdateJob?.(updated);
+    }
+  };
+
+  const handleSelectStudioProject = (projectId: string) => {
+    const target = projects.find((p) => p.id === projectId);
+    if (!target) return;
+    setActiveProjectId(target.id);
+    setMode(target.blueprintMode || defaultMode());
+    setPendingPatch(null);
+    setScopedSelectedPaths([]);
+    setArbiterResult(null);
+    setRunnerBadge(null);
+    setErrorMessage(null);
+    const keys = Object.keys(target.files).sort();
+    setSelectedFile(target.activeFile && target.files[target.activeFile] !== undefined ? target.activeFile : keys[0] || '');
+    if (target.linkedJobId) {
+      setStandaloneMode(false);
+      onSelectLinkedJob?.(target.linkedJobId);
+    } else {
+      setStandaloneMode(true);
+    }
+  };
+
+  const handleCreateStudioProject = (params: {
+    title: string;
+    brief: string;
+    blueprintMode: DeliverableBlueprintMode;
+  }) => {
+    const created = createProjectFromBrief(params);
+    setProjects(listStudioProjects());
+    setActiveProjectId(created.id);
+    setStandaloneMode(true);
+    setMode(created.blueprintMode);
+    setSelectedFile('');
+    setPendingPatch(null);
+    setScopedSelectedPaths([]);
+    setArbiterResult(null);
+    setRunnerBadge(null);
+    setErrorMessage(null);
+    setNoticeMessage(`پروژه «${created.title}» ایجاد شد. ابتدا طرح معماری را بسازید و تأیید کنید.`);
+  };
+
+  const handleDeleteStudioProject = (projectId: string) => {
+    const nextList = deleteStudioProject(projectId);
+    setProjects(nextList);
+    if (activeProjectId === projectId) {
+      const nextProj = nextList[0] || null;
+      setActiveProjectId(nextProj?.id || null);
+      setStandaloneMode(Boolean(nextProj && !nextProj.linkedJobId));
+      setSelectedFile(nextProj ? Object.keys(nextProj.files).sort()[0] || '' : '');
+    }
+  };
+
+  const handleManualCheckpoint = (label: string) => {
+    if (!activeProject || !fileNames.length) return;
+    const { project: updated, checkpoint } = createCheckpoint(activeProject, {
+      label: label || `ذخیره دستی (${fileNames.length} فایل)`,
+      reason: 'manual',
+      files,
+    });
+    if (checkpoint) {
+      syncProjectRecord(updated);
+      setNoticeMessage(`Checkpoint «${checkpoint.label}» ذخیره شد.`);
+    }
+  };
+
+  const handleRestoreCheckpoint = (checkpointId: string) => {
+    if (!activeProject) return;
+    const res = restoreCheckpoint(activeProject, checkpointId);
+    if (!res) return;
+    syncProjectRecord(res.project);
+    commit(res.restoredFiles, undefined, res.project.checkpoints);
+    const nextKeys = Object.keys(res.restoredFiles).sort();
+    setSelectedFile(nextKeys[0] || '');
+    setPendingPatch(null);
+    setArbiterResult(null);
+    setNoticeMessage(`پروژه به Checkpoint انتخاب‌شده بازگردانده شد (نسخه قبلی به‌طور خودکار ذخیره شد).`);
+  };
+
+  const handleDeleteCheckpoint = (checkpointId: string) => {
+    if (!activeProject) return;
+    const updated = deleteCheckpoint(activeProject, checkpointId);
+    syncProjectRecord(updated);
+  };
+
+  const handleApplyApprovedPatch = (approvedPaths: string[]) => {
+    if (!pendingPatch) return;
+    const approvedSet = new Set(approvedPaths);
+    let nextCheckpoints = activeProject?.checkpoints;
+    if (activeProject && fileNames.length > 0) {
+      const snap = createCheckpoint(activeProject, {
+        label: `قبل از: ${pendingPatch.label}`,
+        reason: 'pre_patch',
+        files,
+      });
+      nextCheckpoints = snap.project.checkpoints;
+    }
+    const patchedFiles = applyPatchProposal(files, pendingPatch, approvedPaths);
+    commit(patchedFiles, undefined, nextCheckpoints);
+    setEditedPaths((prev) => {
+      const next = new Set(prev);
+      approvedSet.forEach((p) => {
+        if (patchedFiles[p] !== undefined) next.add(p);
+      });
+      return next;
+    });
+    const firstApproved = approvedPaths.find((p) => patchedFiles[p] !== undefined);
+    if (firstApproved) {
+      setSelectedFile(firstApproved);
+      setViewMode(firstApproved.toLowerCase().endsWith('.md') ? 'rendered' : 'editor');
+    }
+    setNoticeMessage(`${approvedPaths.length} فایل پس از تأیید Diff اعمال شد (Checkpoint ذخیره شد).`);
+    setPendingPatch(null);
   };
 
   const planApproved =
-    job?.architecturePlan?.status === 'approved' && Boolean(job?.architecturePlan?.approvedAt);
+    effectiveJob?.architecturePlan?.status === 'approved' && Boolean(effectiveJob?.architecturePlan?.approvedAt);
 
-  if (!job) {
+  if (!effectiveJob) {
     return (
-      <div className="max-w-[780px] mx-auto kl-panel p-10 text-center">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center mb-4 text-indigo-600 dark:text-indigo-400">
-          <Award className="w-7 h-7" />
+      <div className="max-w-[900px] mx-auto space-y-4">
+        <StudioProjectSwitcher
+          projects={projects}
+          activeProjectId={activeProjectId}
+          onSelectProject={handleSelectStudioProject}
+          onCreateProject={handleCreateStudioProject}
+          onDeleteProject={handleDeleteStudioProject}
+        />
+        <div className="kl-panel p-10 text-center">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-indigo-500/10 border border-indigo-500/25 flex items-center justify-center mb-4 text-indigo-600 dark:text-indigo-400">
+            <Award className="w-7 h-7" />
+          </div>
+          <h2 className="text-[17px] font-bold text-[var(--text-primary)]">استودیو معماری و پکیج تحویل</h2>
+          <p className="text-[12.5px] text-[var(--text-muted)] mt-2 leading-6 max-w-[560px] mx-auto">
+            یک پروژه از رادار شکار انتخاب کنید یا از نوار بالا یک پروژه مستقل از روی بریف بسازید تا طرح معماری، کدها، بررسی Diff و Checkpoint‌ها به‌طور دائم ذخیره شوند.
+          </p>
         </div>
-        <h2 className="text-[17px] font-bold text-[var(--text-primary)]">استودیو معماری و پکیج تحویل</h2>
-        <p className="text-[12.5px] text-[var(--text-muted)] mt-2 leading-6 max-w-[560px] mx-auto">
-          یک پروژه از رادار شکار انتخاب کنید تا ابتدا طرح معماری آن طراحی و تأیید شود و سپس فایل‌های تحویلی در این محیط تولید شوند.
-        </p>
       </div>
     );
   }
 
   const handleGenerate = async () => {
     try {
-      assertPlanApprovedForGeneration(job.architecturePlan);
+      assertPlanApprovedForGeneration(effectiveJob.architecturePlan);
     } catch (gateErr: any) {
       setErrorMessage(gateErr?.message || 'ابتدا طرح معماری را بررسی و تأیید کنید.');
       return;
+    }
+
+    // Protect existing files by capturing a reversible checkpoint before overwriting.
+    let preGenCheckpoints = activeProject?.checkpoints;
+    if (activeProject && fileNames.length > 0) {
+      const snap = createCheckpoint(activeProject, {
+        label: `قبل از بازتولید کامل (${fileNames.length} فایل)`,
+        reason: 'pre_generate',
+        files,
+      });
+      preGenCheckpoints = snap.project.checkpoints;
+      syncProjectRecord(snap.project);
     }
 
     generateAbortRef.current?.abort();
@@ -188,29 +418,34 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
     setIsGenerating(true);
     setErrorMessage(null);
+    setNoticeMessage(null);
     setProgress({ stage: 1, totalStages: 3, label: 'آماده‌سازی تولید کد بر اساس طرح معماری تأییدشده...' });
     try {
-      const result = await generateEnterpriseDeliverablePackage(job, {
+      const result = await generateEnterpriseDeliverablePackage(effectiveJob, {
         mode,
         customBrief: architectBrief,
-        plan: job.architecturePlan,
+        plan: effectiveJob.architecturePlan,
         requireApprovedPlan: true,
         signal: controller.signal,
         onProgress: (p) => setProgress(p),
         partialFilesCallback: (pf) => {
           const keys = Object.keys(pf);
           if (keys.length) {
-            commit({ ...files, ...pf }, { blueprintMode: mode });
+            commit({ ...files, ...pf }, { blueprintMode: mode }, preGenCheckpoints);
             setSelectedFile((c) => c || keys[0]);
           }
         },
       });
       const finalKeys = Object.keys(result.files).sort();
-      commit(result.files, {
-        status: 'in_progress',
-        blueprintMode: result.resolvedMode,
-        executiveSummary: result.files['00-Executive-Pitch-and-Roadmap.md'] || '',
-      });
+      commit(
+        result.files,
+        {
+          status: 'in_progress',
+          blueprintMode: result.resolvedMode,
+          executiveSummary: result.files['00-Executive-Pitch-and-Roadmap.md'] || '',
+        },
+        preGenCheckpoints,
+      );
       if (finalKeys.length) {
         setSelectedFile(finalKeys[0]);
         setViewMode(finalKeys[0].endsWith('.md') ? 'rendered' : 'editor');
@@ -290,18 +525,42 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
     try {
       setProgress({ stage: 2, totalStages: 2, label: 'مرحله ۲ از ۲: ممیزی ARBITER v3.0 با شواهد اجرایی...' });
       const audit = await runArbiterQualityGate({
-        job,
+        job: effectiveJob,
         files,
         verificationEvidence,
         onProgress: (msg) => setProgress({ stage: 2, totalStages: 2, label: msg }),
       });
       setArbiterResult(audit);
-      commit(audit.remediatedFiles, {
+
+      // Always save the deterministic evidence report immediately.
+      const reportPath = '00-Arbiter-Quality-Audit.md';
+      const filesWithReport = audit.remediatedFiles[reportPath]
+        ? { ...files, [reportPath]: audit.remediatedFiles[reportPath] }
+        : files;
+      commit(filesWithReport, {
         status: 'in_progress',
         blueprintMode: mode,
-        executiveSummary: audit.remediatedFiles['00-Executive-Pitch-and-Roadmap.md'] || '',
+        executiveSummary: filesWithReport['00-Executive-Pitch-and-Roadmap.md'] || '',
       });
-      setSelectedFile('00-Arbiter-Quality-Audit.md');
+
+      // Route proposed code patches through Diff approval instead of silent overwrite.
+      const patchMap: Record<string, string> = {};
+      for (const p of audit.patchedFilesList) {
+        if (p !== reportPath && audit.remediatedFiles[p] !== undefined) {
+          patchMap[p] = audit.remediatedFiles[p];
+        }
+      }
+      if (Object.keys(patchMap).length > 0) {
+        const proposal = buildPatchProposal(filesWithReport, patchMap, {
+          source: 'arbiter',
+          label: `اصلاحات پیشنهادی ARBITER (${Object.keys(patchMap).length} فایل)`,
+          summary: `ممیزی ARBITER برای ${Object.keys(patchMap).length} فایل اصلاح پیشنهاد داده است. پیش از اعمال بررسی کنید.`,
+          model: audit.executionModel,
+        });
+        if (proposal.entries.length > 0) setPendingPatch(proposal);
+      }
+
+      setSelectedFile(reportPath);
       setViewMode('rendered');
       setProgress(null);
     } catch (err: any) {
@@ -314,17 +573,41 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
   const handleRefine = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeFile || !refinePrompt.trim() || isRefining) return;
+    if (!refinePrompt.trim() || isRefining) return;
+    if (refineScope === 'active' && !activeFile) return;
+    if (refineScope === 'selected' && scopedSelectedPaths.length === 0) {
+      setErrorMessage('حداقل یک فایل را برای ویرایش محدود انتخاب کنید.');
+      return;
+    }
     setIsRefining(true);
     setErrorMessage(null);
+    setNoticeMessage(null);
     try {
-      const res = await refineSingleDeliverableFile({
-        job,
-        fileName: activeFile,
-        currentContent: activeContent,
+      const res = await refineProjectWithScope({
+        job: effectiveJob,
+        files,
+        scope: refineScope,
+        activeFile,
+        selectedPaths: scopedSelectedPaths,
         instruction: refinePrompt.trim(),
       });
-      commit({ ...files, [activeFile]: res.updatedContent });
+      const proposal = buildPatchProposal(files, res.proposedFiles, {
+        source: refineScope === 'active' ? 'refine' : 'scoped_edit',
+        label:
+          refineScope === 'active'
+            ? `ارتقای فایل ${activeFile}`
+            : refineScope === 'selected'
+              ? `ویرایش محدود (${scopedSelectedPaths.length} فایل)`
+              : 'ویرایش در سطح کل پروژه',
+        summary: res.summary,
+        model: res.model,
+        allowedPaths: res.allowedPaths,
+      });
+      if (proposal.entries.length === 0 && proposal.rejected.length === 0) {
+        setNoticeMessage('تغییری نسبت به نسخه فعلی پیشنهاد نشد.');
+      } else {
+        setPendingPatch(proposal);
+      }
       setRefinePrompt('');
     } catch (err: any) {
       setErrorMessage(err?.message || 'خطا در ارتقا');
@@ -426,18 +709,18 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
   };
 
   const trigger = (blob: Blob, name: string) => downloadBlob(blob, name);
-  const slug = job.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'deliverable';
+  const slug = effectiveJob.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'deliverable';
   const handleZip = () => {
     if (!fileNames.length) return;
     trigger(createZipBlob(files), `KonkLancer-Deliverable-${slug}.zip`);
   };
   const handleHtml = () => {
     if (!fileNames.length) return;
-    trigger(new Blob([buildExecutiveClientDocumentHtml(job, files)], { type: 'text/html' }), `Executive-Dossier-${slug}.html`);
+    trigger(new Blob([buildExecutiveClientDocumentHtml(effectiveJob, files)], { type: 'text/html' }), `Executive-Dossier-${slug}.html`);
   };
   const handleDoc = () => {
     if (!fileNames.length) return;
-    trigger(new Blob([`\ufeff${buildExecutiveClientDocumentHtml(job, files)}`], { type: 'application/msword' }), `Spec-${slug}.doc`);
+    trigger(new Blob([`\ufeff${buildExecutiveClientDocumentHtml(effectiveJob, files)}`], { type: 'application/msword' }), `Spec-${slug}.doc`);
   };
   const handleSingle = () => {
     if (!activeFile) return;
@@ -451,6 +734,24 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
 
   return (
     <div className="space-y-4 max-w-[1700px] mx-auto">
+      {/* Persistent Studio Project Switcher */}
+      <StudioProjectSwitcher
+        projects={projects}
+        activeProjectId={activeProjectId}
+        onSelectProject={handleSelectStudioProject}
+        onCreateProject={handleCreateStudioProject}
+        onDeleteProject={handleDeleteStudioProject}
+      />
+
+      {noticeMessage && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-200 text-[12px] font-medium flex items-center justify-between gap-3">
+          <span>{noticeMessage}</span>
+          <button type="button" onClick={() => setNoticeMessage(null)} aria-label="بستن اعلان" className="shrink-0">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* Phase 1: Architecture Planner & Explicit Approval Gate */}
       <BrutalCollapsible
         title="طراح معماری پروژه و دروازه تأیید مالک"
@@ -459,7 +760,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
         storageKey="studio-planner"
       >
         <ArchitecturePlannerPanel
-          job={job}
+          job={effectiveJob}
           onSavePlan={savePlan}
           aiAvailable={aiAvailable}
           onOpenSettings={onOpenSettings}
@@ -467,14 +768,14 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
       </BrutalCollapsible>
 
       {/* Top Studio Configuration */}
-      <BrutalCollapsible title={`استودیو: ${job.title.slice(0, 60)}`} icon={Layers} defaultOpen={true} storageKey="studio-top">
+      <BrutalCollapsible title={`استودیو: ${effectiveJob.title.slice(0, 60)}`} icon={Layers} defaultOpen={true} storageKey="studio-top">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 text-[12px]">
               <span className="kl-badge kl-badge--accent">
-                {job.platform} · {job.category}
+                {effectiveJob.platform} · {effectiveJob.category}
               </span>
-              <span className="kl-badge font-mono tabular-nums">{job.budgetFormatted}</span>
+              <span className="kl-badge font-mono tabular-nums">{effectiveJob.budgetFormatted}</span>
               <span
                 className="px-2.5 py-0.5 rounded-lg text-[11px] font-medium border border-[var(--border-hairline)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
                 data-testid="studio-ai-source"
@@ -704,7 +1005,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
         <>
           {runnerOpen && (
             <StudioRunnerPanel
-              job={job}
+              job={effectiveJob}
               files={files}
               onApplyFiles={(nextFiles, changedPaths) => {
                 commit(nextFiles);
@@ -719,10 +1020,35 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                   }
                 }
               }}
+              onProposePatch={(payload) => {
+                const proposal = buildPatchProposal(files, payload.proposedFiles, {
+                  source: payload.source,
+                  label: payload.label,
+                  summary: payload.summary,
+                  model: payload.model,
+                });
+                if (proposal.entries.length > 0) setPendingPatch(proposal);
+              }}
               onOpenFileAtLine={(path, line) => openFile(path, line)}
               onStatusChange={setRunnerBadge}
             />
           )}
+
+          {/* Checkpoints & One-Click Restore */}
+          <BrutalCollapsible
+            title={`تاریخچه و Checkpoint‌ها (${activeProject?.checkpoints.length || 0})`}
+            icon={History}
+            defaultOpen={false}
+            storageKey="studio-checkpoints"
+          >
+            <CheckpointsDrawer
+              checkpoints={activeProject?.checkpoints || []}
+              hasFiles={fileNames.length > 0}
+              onCreateCheckpoint={handleManualCheckpoint}
+              onRestoreCheckpoint={handleRestoreCheckpoint}
+              onDeleteCheckpoint={handleDeleteCheckpoint}
+            />
+          </BrutalCollapsible>
 
           <BrutalCollapsible title={`خروجی‌های رسمی (${fileNames.length} فایل)`} icon={Archive} defaultOpen={true} storageKey="studio-exports">
             <div className="flex flex-wrap gap-2">
@@ -736,7 +1062,7 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 <FileText className="w-3.5 h-3.5" /> Word .doc
               </button>
               {onOpenGitHubPush && (
-                <button type="button" onClick={() => onOpenGitHubPush(job, files)} className="kl-btn kl-btn--subtle kl-btn--sm">
+                <button type="button" onClick={() => onOpenGitHubPush(effectiveJob, files)} className="kl-btn kl-btn--subtle kl-btn--sm">
                   انتشار GitHub
                 </button>
               )}
@@ -999,22 +1325,103 @@ export const CodeWorkspace: React.FC<CodeWorkspaceProps> = ({
                 <span className="ml-auto hidden sm:inline text-slate-500">Ctrl+S save · Tab indent · Ctrl+/ comment</span>
               </div>
 
-              <form onSubmit={handleRefine} className="p-3 bg-[var(--surface-subtle)]/50 border-t border-[var(--border-hairline)] flex gap-2">
-                <input
-                  value={refinePrompt}
-                  onChange={(e) => setRefinePrompt(e.target.value)}
-                  placeholder={`دستور ارتقای «${activeFile}»...`}
-                  className="flex-1 kl-input !h-9 text-[12px]"
-                />
-                <button type="submit" disabled={!refinePrompt.trim() || isRefining} className="kl-btn kl-btn--primary kl-btn--sm shrink-0">
-                  {isRefining ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-                  <span>ارتقا</span>
-                </button>
+              <form onSubmit={handleRefine} className="p-3 bg-[var(--surface-subtle)]/50 border-t border-[var(--border-hairline)] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-[var(--text-secondary)]">محدوده ویرایش AI (با بررسی Diff پیش از اعمال):</span>
+                  <div className="inline-flex rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-card)] p-0.5" data-testid="refine-scope-selector">
+                    {(
+                      [
+                        { id: 'active', label: 'فایل فعلی' },
+                        { id: 'selected', label: `انتخاب‌شده (${scopedSelectedPaths.length})` },
+                        { id: 'project', label: 'کل پروژه' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          setRefineScope(opt.id);
+                          if (opt.id === 'selected' && scopedSelectedPaths.length === 0 && activeFile) {
+                            setScopedSelectedPaths([activeFile]);
+                          }
+                        }}
+                        aria-pressed={refineScope === opt.id}
+                        className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
+                          refineScope === opt.id
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {refineScope === 'selected' && (
+                  <div className="flex flex-wrap gap-1.5 max-h-[96px] overflow-y-auto kl-scroll p-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--surface-card)]">
+                    {fileNames.map((fp) => {
+                      const checked = scopedSelectedPaths.includes(fp);
+                      return (
+                        <label
+                          key={fp}
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10.5px] font-mono cursor-pointer transition-colors ${
+                            checked
+                              ? 'bg-indigo-500/15 border-indigo-500/40 text-indigo-800 dark:text-indigo-200'
+                              : 'border-[var(--border-hairline)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'
+                          }`}
+                          dir="ltr"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              setScopedSelectedPaths((prev) =>
+                                prev.includes(fp) ? prev.filter((x) => x !== fp) : [...prev, fp],
+                              )
+                            }
+                            className="accent-indigo-600"
+                          />
+                          <span className="truncate max-w-[200px]">{fp}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  <input
+                    value={refinePrompt}
+                    onChange={(e) => setRefinePrompt(e.target.value)}
+                    placeholder={
+                      refineScope === 'active'
+                        ? `دستور ارتقای «${activeFile}»...`
+                        : refineScope === 'selected'
+                          ? `دستور تغییر روی ${scopedSelectedPaths.length} فایل انتخاب‌شده...`
+                          : 'دستور تغییر در سطح کل پروژه...'
+                    }
+                    className="flex-1 kl-input !h-9 text-[12px]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!refinePrompt.trim() || isRefining || (refineScope === 'selected' && scopedSelectedPaths.length === 0)}
+                    className="kl-btn kl-btn--primary kl-btn--sm shrink-0"
+                  >
+                    {isRefining ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
+                    <span>پیشنهاد تغییر</span>
+                  </button>
+                </div>
               </form>
             </div>
           </div>
         </>
       )}
+
+      <PatchDiffModal
+        proposal={pendingPatch}
+        onCancel={() => setPendingPatch(null)}
+        onApply={handleApplyApprovedPatch}
+      />
 
       <PromptDialog
         open={deleteTarget !== null}
