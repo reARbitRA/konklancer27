@@ -43,39 +43,39 @@ export const FeedStatusBar: React.FC<FeedStatusBarProps> = ({
   const isLive = source === 'scanner';
 
   return (
-    <div className="kl-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-      <div className="flex items-center gap-3 min-w-0">
-        <span
-          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-            isLive ? 'bg-emerald-500' : source === 'demo' ? 'bg-amber-500' : 'bg-slate-400'
-          }`}
-        />
-        <div className="min-w-0">
-          <div className="text-[13px] font-semibold text-[var(--text-primary)] truncate">
-            {isLive
-              ? `${jobCount.toLocaleString('fa-IR')} پروژه مرتبط از ${scannedProjects.toLocaleString('fa-IR')} آگهی اسکن‌شده`
-              : source === 'demo'
-                ? 'داده‌های نمایشی فعال است'
-                : source === 'empty'
-                  ? 'هنوز اسکنی انجام نشده است'
-                  : 'در حال بارگذاری فید پروژه‌ها...'}
-          </div>
-          {isLive && (
-            <div className="text-[11.5px] text-[var(--text-muted)] mt-0.5">
-              آخرین به‌روزرسانی: {relativeTimeFa(scannedAt)}
-            </div>
-          )}
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 px-1 py-1 text-[12px]">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 text-[var(--text-secondary)]">
+        <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+          {isLive
+            ? `${jobCount.toLocaleString('fa-IR')} پروژه مرتبط`
+            : source === 'demo'
+              ? 'داده‌های نمایشی'
+              : source === 'empty'
+                ? 'هنوز اسکنی انجام نشده'
+                : 'در حال بارگذاری...'}
+        </span>
+        {isLive && (
+          <>
+            <span className="text-[var(--text-muted)]" aria-hidden="true">·</span>
+            <span className="tabular-nums text-[var(--text-muted)]">
+              از {scannedProjects.toLocaleString('fa-IR')} آگهی
+            </span>
+            <span className="text-[var(--text-muted)] hidden sm:inline" aria-hidden="true">·</span>
+            <span className="text-[var(--text-muted)] hidden sm:inline">
+              به‌روزرسانی {relativeTimeFa(scannedAt)}
+            </span>
+          </>
+        )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         {cloudEnabled && (
           <>
             <button
               type="button"
               onClick={onSyncFeed}
               disabled={cloudBusy}
-              className="kl-btn kl-btn--sm"
+              className="kl-btn kl-btn--ghost kl-btn--sm"
             >
               <Download className="w-3.5 h-3.5" />
               <span>همگام‌سازی</span>
@@ -84,7 +84,7 @@ export const FeedStatusBar: React.FC<FeedStatusBarProps> = ({
               type="button"
               onClick={onCloudScan}
               disabled={cloudBusy}
-              className="kl-btn kl-btn--sm hidden sm:inline-flex"
+              className="kl-btn kl-btn--ghost kl-btn--sm hidden sm:inline-flex"
             >
               <Cloud className={`w-3.5 h-3.5 ${cloudBusy ? 'animate-pulse' : ''}`} />
               <span>اسکن ابری</span>
@@ -95,10 +95,10 @@ export const FeedStatusBar: React.FC<FeedStatusBarProps> = ({
           type="button"
           onClick={onScan}
           disabled={isScanning}
-          className="kl-btn kl-btn--primary kl-btn--sm"
+          className="kl-btn kl-btn--subtle kl-btn--sm"
         >
           {isScanning ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Radar className="w-3.5 h-3.5" />}
-          <span>{isScanning ? 'در حال اسکن...' : 'به‌روزرسانی فید'}</span>
+          <span>{isScanning ? 'در حال اسکن...' : 'به‌روزرسانی'}</span>
         </button>
       </div>
     </div>

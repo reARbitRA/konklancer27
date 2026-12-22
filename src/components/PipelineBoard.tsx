@@ -291,28 +291,36 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                       const pri = (job.priority || 'Medium') as PriorityLevel;
                       const cfg = PRIORITY_CFG[pri];
                       return (
-                        <div key={job.id} className="kl-card p-3 space-y-2.5">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="font-semibold text-[var(--text-secondary)]">{job.platform}</span>
-                            <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <div key={job.id} className="kl-card p-3 space-y-2">
+                          <h4 className="text-[12.5px] font-semibold text-[var(--text-primary)] leading-5 line-clamp-2">
+                            {job.title}
+                          </h4>
+
+                          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
+                            <div className="flex items-center gap-1.5 text-[var(--text-muted)] min-w-0">
+                              <span className="truncate">{job.platform}</span>
+                              {job.categorizedTag && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="truncate max-w-[90px]">{job.categorizedTag}</span>
+                                </>
+                              )}
+                            </div>
+                            <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                               {(job.proposedPrice || job.budget).toLocaleString('fa-IR')} ت
                             </span>
                           </div>
 
-                          <h4 className="text-[12.5px] font-bold text-[var(--text-primary)] leading-5 line-clamp-2">
-                            {job.title}
-                          </h4>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex items-center justify-between gap-2">
                             <div className="relative">
                               <button
                                 type="button"
                                 onClick={() => setPriorityOpen(priorityOpen === job.id ? null : job.id)}
-                                className={`px-2 py-0.5 rounded-md border text-[10.5px] font-semibold flex items-center gap-1 ${cfg.pill}`}
+                                className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center gap-1 transition-colors"
                               >
                                 <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-                                {cfg.label}
-                                <ChevronDown className="w-3 h-3" />
+                                <span>اولویت {cfg.label}</span>
+                                <ChevronDown className="w-3 h-3 opacity-60" />
                               </button>
                               {priorityOpen === job.id && (
                                 <div className="absolute top-full right-0 mt-1 z-20 bg-[var(--surface-card)] border border-[var(--border-hairline)] rounded-xl shadow-[var(--shadow-elevated)] p-1 min-w-[130px]">
@@ -340,10 +348,6 @@ export const PipelineBoard: React.FC<PipelineBoardProps> = ({
                                 </div>
                               )}
                             </div>
-
-                            {job.categorizedTag && (
-                              <span className="kl-tag">{job.categorizedTag}</span>
-                            )}
                           </div>
 
                           <div className="flex items-center gap-2 pt-2 border-t border-[var(--border-hairline)] text-[11px] font-semibold">

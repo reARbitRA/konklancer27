@@ -163,13 +163,33 @@
   }
 
   .kl-card--prime {
-    border-color: rgba(217, 119, 6, 0.28);
-    background: linear-gradient(180deg, rgba(245, 158, 11, 0.035) 0%, var(--surface-card) 48%);
+    border-color: rgba(5, 150, 105, 0.24);
   }
 
   .kl-card--pinned {
-    border-color: rgba(79, 70, 229, 0.3);
-    background: linear-gradient(180deg, rgba(79, 70, 229, 0.035) 0%, var(--surface-card) 48%);
+    border-color: rgba(79, 70, 229, 0.28);
+  }
+
+  .kl-row {
+    background: transparent;
+    border-bottom: 1px solid var(--border-hairline);
+    transition: background-color 0.14s ease;
+  }
+  .kl-row:last-child {
+    border-bottom: none;
+  }
+  .kl-row:hover {
+    background: var(--surface-subtle);
+  }
+
+  .kl-tag {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    white-space: nowrap;
   }
 
   /* ── Buttons ── */
@@ -235,6 +255,36 @@
   .kl-btn--danger:hover {
     filter: brightness(1.05);
     color: #ffffff;
+  }
+
+  .kl-btn--subtle {
+    background: var(--surface-subtle);
+    border-color: var(--border-hairline);
+    color: var(--text-primary);
+  }
+  .kl-btn--subtle:hover {
+    background: var(--surface-card);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
+
+  .kl-btn--mint {
+    background: var(--accent-emerald-soft);
+    border-color: rgba(5, 150, 105, 0.24);
+    color: #047857;
+  }
+  .kl-btn--mint:hover {
+    background: var(--accent-emerald);
+    border-color: transparent;
+    color: #ffffff;
+  }
+  :root.dark .kl-btn--mint,
+  html.dark .kl-btn--mint {
+    color: #34d399;
+  }
+  :root.dark .kl-btn--mint:hover,
+  html.dark .kl-btn--mint:hover {
+    color: #052e16;
   }
 
   .kl-btn--ghost {

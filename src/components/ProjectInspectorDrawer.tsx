@@ -229,66 +229,64 @@ export const ProjectInspectorDrawer: React.FC<ProjectInspectorDrawerProps> = ({
               </div>
 
               {activeTab === 'details' && (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div className="p-3 rounded-xl bg-[var(--surface-subtle)]/70 border border-[var(--border-hairline)]">
-                      <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                        <UserCheck className="w-3 h-3" /> کارفرما
-                      </div>
+                <div className="space-y-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 py-3.5 border-y border-[var(--border-hairline)]">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-[var(--text-muted)]">کارفرما</div>
                       <div className="text-[12.5px] font-semibold mt-1 truncate">{job.clientName || 'نامشخص'}</div>
-                      <div className="flex items-center gap-1 mt-1 text-[11px] text-[var(--text-muted)]">
+                      <div className="flex items-center gap-1 mt-0.5 text-[11px] text-[var(--text-muted)] tabular-nums">
                         <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> {job.clientRating || 5.0} ({job.clientReviews || 0})
                       </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[var(--surface-subtle)]/70 border border-[var(--border-hairline)]">
-                      <div className="text-[11px] text-[var(--text-muted)] flex items-center gap-1">
-                        <Clock className="w-3 h-3" /> مهلت تحویل
-                      </div>
-                      <div className="text-[12.5px] font-semibold mt-1">{job.deadline || 'توافقی'}</div>
-                      <div className="text-[11px] text-[var(--text-muted)] mt-1">برآورد کارفرما</div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-[var(--text-muted)]">مهلت تحویل</div>
+                      <div className="text-[12.5px] font-semibold mt-1 truncate">{job.deadline || 'توافقی'}</div>
+                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5">برآورد کارفرما</div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[var(--surface-subtle)]/70 border border-[var(--border-hairline)]">
+                    <div className="min-w-0">
                       <div className="text-[11px] text-[var(--text-muted)]">میانگین رقبا</div>
-                      <div className="text-[12.5px] font-mono tabular-nums font-semibold mt-1">
+                      <div className="text-[12.5px] font-mono tabular-nums font-semibold mt-1 truncate">
                         {job.avgBid ? `${job.avgBid.toLocaleString('fa-IR')} ت` : 'بدون پیشنهاد'}
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)] mt-1">نرخ فعلی</div>
+                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5 tabular-nums">
+                        {job.proposalsCount.toLocaleString('fa-IR')} پیشنهاد
+                      </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-[var(--surface-subtle)]/70 border border-[var(--border-hairline)]">
+                    <div className="min-w-0">
                       <div className="text-[11px] text-[var(--text-muted)]">شناسه</div>
-                      <div className="flex items-center justify-between gap-1 mt-1 font-mono text-[11px]">
+                      <div className="flex items-center gap-1.5 mt-1 font-mono text-[11px]">
                         <span className="truncate">{job.id.slice(0, 10)}</span>
                         <button
                           type="button"
                           onClick={handleCopyId}
-                          className="p-1 rounded hover:bg-[var(--surface-card)] text-[var(--text-secondary)]"
+                          className="p-0.5 rounded hover:bg-[var(--surface-subtle)] text-[var(--text-secondary)] shrink-0"
                           aria-label="کپی شناسه"
                         >
                           {copiedId ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                         </button>
                       </div>
-                      <div className="text-[11px] text-[var(--text-muted)] mt-1">شناسه یکتا</div>
+                      <div className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">{job.source || job.platform}</div>
                     </div>
                   </div>
 
                   {job.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--text-secondary)]">
                       {job.tags.map((t, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2.5 py-1 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-[11px] font-medium"
-                        >
-                          {t}
-                        </span>
+                        <React.Fragment key={idx}>
+                          {idx > 0 && (
+                            <span className="text-[var(--text-muted)]" aria-hidden="true">·</span>
+                          )}
+                          <span>{t}</span>
+                        </React.Fragment>
                       ))}
                     </div>
                   )}
 
-                  <div className="p-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--surface-subtle)]/40">
-                    <div className="flex items-center justify-between mb-2">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
                       <span className="text-[12px] font-semibold text-[var(--text-secondary)]">شرح کامل پروژه</span>
                       <button
                         type="button"
@@ -299,7 +297,7 @@ export const ProjectInspectorDrawer: React.FC<ProjectInspectorDrawerProps> = ({
                         <span>{copiedDesc ? 'کپی شد' : 'کپی متن'}</span>
                       </button>
                     </div>
-                    <p className="text-[13px] leading-7 text-[var(--text-primary)] whitespace-pre-wrap select-text">
+                    <p className="text-[13.5px] leading-8 text-[var(--text-primary)] whitespace-pre-wrap select-text max-w-[65ch]">
                       {job.description}
                     </p>
                   </div>
