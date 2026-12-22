@@ -22,7 +22,9 @@ function injectServerKey(targetUrl: string, headers: Record<string, string>) {
   const outHeaders: Record<string, string> = { ...headers };
   let outUrl = targetUrl;
   const auth = outHeaders['Authorization'] || outHeaders['authorization'] || '';
-  const hasRealBearer = /^Bearer\s+.+/i.test(auth) && !/(server|vault|placeholder|demo|none|null|undefined)/i.test(auth);
+  const hasRealBearer =
+    /^Bearer\s+.+/i.test(auth) &&
+    !/(server|vault|placeholder|demo|none|null|undefined)/i.test(auth);
 
   let host = '';
   try {
@@ -46,7 +48,8 @@ function injectServerKey(targetUrl: string, headers: Record<string, string>) {
   }
 
   if (host.includes('generativelanguage.googleapis.com') && !outUrl.includes('key=')) {
-    const geminiKey = env.GEMINI_API_KEY || env.GEMINI_KEY_P1 || env.GEMINI_KEY_P2 || env.GEMINI_KEY_P3 || '';
+    const geminiKey =
+      env.GEMINI_API_KEY || env.GEMINI_KEY_P1 || env.GEMINI_KEY_P2 || env.GEMINI_KEY_P3 || '';
     if (geminiKey) {
       const u = new URL(outUrl);
       u.searchParams.set('key', geminiKey);
@@ -69,27 +72,47 @@ export default async function handler(req: any, res: any) {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-  const targetUrl = String(body.url || '').trim();
-  const method = String(body.method || 'POST').toUpperCase();
-  const rawHeaders = (body.headers && typeof body.headers === 'object') ? body.headers : {};
-  const forwardBody = body.body;
+  let body: Record<string, any> = {};
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  } catch {
+    return res.status(400).json({ ok: false, error: 'Invalid JSON request body' });
+  }
+
+  // Support both server.ts contract (target_url / targetUrl / req_method) and generic (url / method)
+  const targetUrl = String(body.target_url || body.targetUrl || body.url || '').trim();
+  const method = String(body.req_method || body.method || 'POST').toUpperCase();
+  const rawHeaders =
+    body.headers && typeof body.headers === 'object'
+      ? body.headers
+      : body.req_headers && typeof body.req_headers === 'object'
+        ? body.req_headers
+        : {};
+  const forwardBody =
+    body.body !== undefined
+      ? body.body
+      : body.payload !== undefined
+        ? body.payload
+        : body.data;
 
   if (!targetUrl) {
-    return res.status(400).json({ ok: false, error: 'Missing target url' });
+    return res.status(400).json({ ok: false, error: 'target_url required' });
+  }
+  if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method)) {
+    return res.status(400).json({ ok: false, error: `Unsupported method: ${method}` });
   }
 
   let parsed: URL;
   try {
     parsed = new URL(targetUrl);
   } catch {
-    return res.status(400).json({ ok: false, error: 'Invalid target url' });
+    return res.status(400).json({ ok: false, error: 'Invalid target_url' });
   }
 
   if (parsed.protocol !== 'https:' || !ALLOWED_HOSTS.has(parsed.hostname.toLowerCase())) {
     return res.status(403).json({
       ok: false,
-      error: `Host not allowed by relay: ${parsed.hostname}`,
+      error: `Host not allow-listed: ${parsed.hostname}`,
     });
   }
 
@@ -109,13 +132,14 @@ export default async function handler(req: any, res: any) {
     const upstream = await fetch(injected.url, {
       method,
       headers: injected.headers,
-      body: method === 'GET' || method === 'HEAD'
-        ? undefined
-        : typeof forwardBody === 'string'
-          ? forwardBody
-          : forwardBody !== undefined
-            ? JSON.stringify(forwardBody)
-            : undefined,
+      body:
+        method === 'GET' || method === 'HEAD'
+          ? undefined
+          : typeof forwardBody === 'string'
+            ? forwardBody
+            : forwardBody !== undefined
+              ? JSON.stringify(forwardBody)
+              : undefined,
     });
 
     const contentType = upstream.headers.get('content-type') || 'application/json; charset=utf-8';
