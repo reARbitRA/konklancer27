@@ -1,0 +1,62 @@
+name: GPU Workload — Hugging Face Spaces Sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      space_dir:
+        description: Directory to push to the Hugging Face Space
+        required: false
+        type: string
+        default: hf-space
+      space_repo:
+        description: Target Space repo (e.g. username/my-space)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  sync-hf-space:
+    name: Sync Workload to Hugging Face Space
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate secrets and target Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ inputs.space_repo || secrets.HF_SPACE_REPO }}
+          SPACE_DIR: ${{ inputs.space_dir }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::error::Missing HF_TOKEN repository secret."
+            exit 1
+          fi
+          if [ -z "$HF_SPACE_REPO" ]; then
+            echo "::error::Provide space_repo input or HF_SPACE_REPO repository secret."
+            exit 1
+          fi
+          if [ ! -d "$SPACE_DIR" ]; then
+            echo "::error::Directory '${SPACE_DIR}' does not exist."
+            exit 1
+          fi
+
+      - name: Push directory to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ inputs.space_repo || secrets.HF_SPACE_REPO }}
+          SPACE_DIR: ${{ inputs.space_dir }}
+        run: |
+          TMP_DIR=$(mktemp -d)
+          cp -r "${SPACE_DIR}/." "$TMP_DIR/"
+          git -C "$TMP_DIR" init -b main
+          git -C "$TMP_DIR" config user.name "github-actions[bot]"
+          git -C "$TMP_DIR" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$TMP_DIR" add -A
+          git -C "$TMP_DIR" commit -m "chore(hf-space): sync from ${GITHUB_SHA}"
+          git -C "$TMP_DIR" remote add space "https://hf_user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}"
+          git -C "$TMP_DIR" push --force space main

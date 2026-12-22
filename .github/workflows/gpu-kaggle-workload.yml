@@ -1,0 +1,73 @@
+name: GPU Workload — Kaggle Notebooks
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_dir:
+        description: Directory containing kernel-metadata.json and notebook/script
+        required: false
+        type: string
+        default: kaggle-workload
+      poll_status:
+        description: Poll kernel execution status until finished
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  run-kaggle:
+    name: Push & Run Kaggle GPU Kernel
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+        run: |
+          if [ -z "$KAGGLE_USERNAME" ] || [ -z "$KAGGLE_KEY" ]; then
+            echo "::error::Missing KAGGLE_USERNAME or KAGGLE_KEY repository secret."
+            exit 1
+          fi
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Kaggle CLI
+        run: pip install --no-cache-dir kaggle
+
+      - name: Push kernel to Kaggle
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KERNEL_DIR: ${{ inputs.kernel_dir }}
+        run: |
+          if [ ! -f "${KERNEL_DIR}/kernel-metadata.json" ]; then
+            echo "::error::${KERNEL_DIR}/kernel-metadata.json not found."
+            exit 1
+          fi
+          kaggle kernels push -p "$KERNEL_DIR"
+
+      - name: Poll kernel status
+        if: ${{ inputs.poll_status }}
+        env:
+          KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KERNEL_DIR: ${{ inputs.kernel_dir }}
+        run: |
+          KERNEL_ID=$(python3 -c "import json; print(json.load(open('${KERNEL_DIR}/kernel-metadata.json'))['id'])")
+          echo "Polling Kaggle kernel: ${KERNEL_ID}"
+          for i in $(seq 1 30); do
+            STATUS=$(kaggle kernels status "$KERNEL_ID" || true)
+            echo "[$i/30] $STATUS"
+            echo "$STATUS" | grep -qiE "complete|error|cancel" && break
+            sleep 30
+          done
