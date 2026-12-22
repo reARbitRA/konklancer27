@@ -10,10 +10,10 @@ import { parseJsonLooseShared, stripReasoningBlocks } from '../shared/artifactEx
 
 export type TaskType = 'general' | 'coding' | 'code-generation' | 'analysis' | 'creative' | 'extraction';
 export type Privacy = 'any' | 'strict';
-export type ProviderKind = 'gateway' | 'openrouter' | 'groq' | 'gemini' | 'custom';
+export type ProviderKind = 'gateway' | 'arena' | 'openrouter' | 'groq' | 'gemini' | 'custom';
 
 export interface CustomLLMInput {
-  provider?: 'openrouter' | 'groq' | 'gemini' | 'custom' | string;
+  provider?: 'arena' | 'openrouter' | 'groq' | 'gemini' | 'custom' | string;
   endpoint?: string;
   apiKey?: string;
   model?: string;
@@ -32,6 +32,10 @@ export interface LLMConfig {
 }
 
 export const PROVIDER_DEFAULTS: Record<Exclude<ProviderKind, 'gateway'>, { endpoint: string; defaultModel: string }> = {
+  arena: {
+    endpoint: 'https://api.arena.ai/v1',
+    defaultModel: 'arena-auto',
+  },
   openrouter: {
     endpoint: 'https://openrouter.ai/api/v1',
     defaultModel: 'meta-llama/llama-3.3-70b-instruct:free',
@@ -208,7 +212,7 @@ export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig |
   const arenaKey = env.ARENA_API_KEY?.trim();
   if (arenaKey) {
     return {
-      gatewayUrl: 'https://api.arena.ai/v1/chat/completions',
+      gatewayUrl: PROVIDER_DEFAULTS.arena.endpoint,
       apiKey: arenaKey,
       timeoutMs,
       privacy,
@@ -216,9 +220,9 @@ export function readLLMConfig(env: NodeJS.ProcessEnv = process.env): LLMConfig |
       cacheTtlMs,
       directCustom: {
         provider: 'arena',
-        endpoint: 'https://api.arena.ai/v1/chat/completions',
+        endpoint: PROVIDER_DEFAULTS.arena.endpoint,
         apiKey: arenaKey,
-        model: env.ARENA_MODEL?.trim() || 'arena-auto',
+        model: env.ARENA_MODEL?.trim() || PROVIDER_DEFAULTS.arena.defaultModel,
       },
     };
   }

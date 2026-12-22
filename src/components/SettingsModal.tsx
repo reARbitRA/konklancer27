@@ -18,6 +18,7 @@ import {
   Activity,
 } from 'lucide-react';
 import { NetworkDiagnosticTool, DiagnosticTargetSeed } from './NetworkDiagnosticTool';
+import { FreeProvidersHub } from './FreeProvidersHub';
 import { notificationPermission, requestNotificationPermission } from '../utils/reminders';
 import { LLMProviderId, SavedApiKeyProfile, UserSettings } from '../types';
 import {
@@ -834,6 +835,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
             </>
           )}
+
+          <FreeProvidersHub />
 
           <div className="pt-3 flex justify-end gap-3 border-t border-[var(--border-hairline)]">
             <button type="button" onClick={handleDone} className="kl-btn kl-btn--primary gap-2">
