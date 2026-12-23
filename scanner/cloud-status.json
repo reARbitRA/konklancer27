@@ -1,13 +1,32 @@
 {
-  "phase": "started",
+  "phase": "finished",
+  "job_status": "success",
   "run_url": "https://github.com/reARbitRA/konklancer27/actions/runs/51309343489",
-  "started_at": "2026-12-23T10:27:54+00:00",
-  "request": {
-    "platforms": "parscoders,ponisha,karlancer",
-    "pages": 4,
-    "delay": 2,
-    "telegram": 1
+  "finished_at": "2026-12-23T10:31:20+00:00",
+  "projects_this_run": 309,
+  "by_category": {
+    "other": 71,
+    "writing": 21,
+    "video": 41,
+    "dev": 63,
+    "automation": 13,
+    "audio": 3,
+    "translation": 5,
+    "docs": 27,
+    "image": 7,
+    "data": 6,
+    "marketing": 20,
+    "graphic": 22,
+    "uiux": 9,
+    "ai": 1
   },
-  "projects_in_feed": 0,
-  "note": "اسکن واقعی روی رانر گیت‌هاب؛ این فایل خودش نشان می‌دهد اجرا شروع شده است."
+  "by_source": {
+    "parscoders": 93,
+    "ponisha": 80,
+    "karlancer": 96,
+    "telegram:ponisha_ir": 20,
+    "telegram:workarc": 20
+  },
+  "diagnostics": "=== parscoders.com ===\nrobots.txt -> 200\nصفحه اصلی -> 200 (445857 bytes)\nrobots (۳۰۰ کاراکتر اول):\nUser-agent: *\nDisallow: /admin/\nDisallow: /login/\nDisallow: /logout/\nDisallow: /register/\nDisallow: /reset-password/\nDisallow: /cellphone/register\nDisallow: /connect-*\nDisallow: /dashboard/\nDisallow: /conversation/\nDisallow: /api/\nDisallow: /anonymous-project/\n\nSitemap: https://parscoders.com/sitema\nسربرگ‌ها:\nHTTP/2 200 \nserver: nginx\ncontent-type: text/html; charset=UTF-8\nx-frame-options: SAMEORIGIN\nx-content-type-options: nosniff\nx-xss-protection: 1; mode=block\n\n=== ponisha.ir ===\nrobots.txt -> 200\nصفحه اصلی -> 200 (607089 bytes)\nrobots (۳۰۰ کاراکتر اول):\nUser-agent: *\nDisallow: *?*\nDisallow: /profile/*/portfolio*\nAllow: /*?referer=*\nAllow: /*.css$\nAllow: /*.js$\n\n\nSitemap: https://ponisha.ir/sitemap.xml\n\nسربرگ‌ها:\nHTTP/2 200 \nx-nextjs-cache: HIT\nx-powered-by: Next.js\ncontent-type: text/html; charset=utf-8\nx-envoy-upstream-service-time: 102\nserver: istio-envoy\n\n=== www.karlancer.com ===\nrobots.txt -> 200\nصفحه اصلی -> 200 (502580 bytes)\nrobots (۳۰۰ کاراکتر اول):\nUser-agent: *\n\nDisallow: /panel/\nDisallow: /404\nDisallow: /500\nDisallow: /freelancer?q=*\nDisallow: /edu/search?q=*\nDisallow: /search?q=*\nDisallow: /services?q=*\nDisallow: /worksample?q=*\nDisallow: /api/file/workdiary/*\nDisallow: /external-payment/*\nDisallow: /external-charge/*\n\nAllow: /api/file*\n\n#S\nسربرگ‌ها:\nHTTP/2 200 \ncontent-type: text/html; charset=utf-8\nx-frame-options: DENY\nx-l: front\nx-xss-protection: 1; mode=block\nserver: ArvanCloud\nx-cache: BYPASS\nx-request-id: 7696afddb4e2601f6f8a7f2a94ab1e8b\n\n=== t.me ===\nrobots.txt -> 404\nصفحه اصلی -> 302 (0 bytes)\nrobots (۳۰۰ کاراکتر اول):\n<html>\n<head><title>404 Not Found</title></head>\n<body>\n<center><h1>404 Not Found</h1></center>\n<hr><center>nginx/1.30.7</center>\n</body>\n</html>\n\nسربرگ‌ها:\nHTTP/2 302 \nserver: nginx/1.30.7\ncontent-type: text/html; charset=UTF-8\n\n[parscoders] صفحه 1: 20 پروژه\n[parscoders] صفحه 2: 24 پروژه\n[parscoders] صفحه 3: 24 پروژه\n[parscoders] صفحه 4: 25 پروژه\n[ponisha] صفحه 1: 20 پروژه\n[ponisha] صفحه 2: 20 پروژه\n[ponisha] صفحه 3: 20 پروژه\n[ponisha] صفحه 4: 20 پروژه\n[karlancer] صفحه 1: 24 پروژه\n[karlancer] صفحه 2: 24 پروژه\n[karlancer] صفحه 3: 24 پروژه\n[karlancer] صفحه 4: 24 پروژه\nدسته‌ها: سایر: 63 · توسعه وب، پلتفرم و نرم‌افزار: 54 · ویدیو و انیمیشن: 39 · مستندات فنی، طرح توجیهی و اسناد: 24 · مارکتینگ، سئو و شبکه‌های اجتماعی: 18 · گرافیک، لوگو و بروشور: 18 · کپی‌رایتینگ، محتوا و مقاله‌نویسی: 16 · اتوماسیون، ربات و اسکرپینگ: 10 · رابط کاربری و طراحی سایت: 7 · ویرایش و روتوش تصویر: 6 · ترجمه تخصصی و زیرنویس: 5 · داده، اکسل پیشرفته و تحلیل: 5 · صدا و گویندگی: 3 · هوش مصنوعی، پرامپت و ورک‌فلو: 1\n269 مورد خوانده شد؛ 269 پس از فیلتر؛ 269 مورد جدید در scanner/out/projects.jsonl\n=== جمع‌بندی صفحه‌ها ===\n269\nکانال‌های فعال برای اسکن: ['ponisha_ir', 'workarc']\n@ponisha_ir: 20 پیام\n@workarc: 20 پیام\n40 مورد خوانده شد؛ 40 پس از فیلتر؛ 40 مورد جدید در scanner/out/projects.jsonl\n[parscoders] ذخیره شد: parscoders.html.gz (611872 کاراکتر → 56729 بایت فشرده)\n[ponisha] ذخیره شد: ponisha.html.gz (203357 کاراکتر → 21872 بایت فشرده)\n[karlancer] ذخیره شد: karlancer.html.gz (526656 کاراکتر → 42506 بایت فشرده)\n[project-only-available] ذخیره شد: project-only-available.html.gz (611872 کاراکتر → 56741 بایت فشرده)\n[telegram-ponisha_ir] ذخیره شد: telegram-ponisha_ir.html.gz (116596 کاراکتر → 15478 بایت فشرده)\n[telegram-workarc] ذخیره شد: telegram-workarc.html.gz (130050 کاراکتر → 17976 بایت فشرده)\n[telegram-freelancer_projects] ذخیره شد: telegram-freelancer_projects.html.gz (102541 کاراکتر → 10533 بایت فشرده)\n7 نمونه ذخیره شد. فهرست: scanner/out/live-captures/manifest.json\n[tg:ponisha_ir p1] +20 rows (before=27020)\n[tg:ponisha_ir p2] +20 rows (before=27000)\n[tg:ponisha_ir p3] +20 rows (before=26980)\n[tg:ponisha_ir p4] +20 rows (before=26960)\n[tg:ponisha_ir p5] +20 rows (before=26940)\n[tg:ponisha_ir p6] +20 rows (before=26920)\n[tg:workarc p1] +19 rows (before=317)\n[tg:workarc p2] +12 rows (before=289)\n[parscoders] https://parscoders.com/project/only-available -> +2 rows\n[parscoders] https://parscoders.com/project/only-available?page=2 -> +5 rows\n[parscoders] https://parscoders.com/project/only-available?page=3 -> +3 rows\n[parscoders] https://parscoders.com/project/only-available?page=4 -> +11 rows\n[parscoders] https://parscoders.com/project/service/programming -> +2 rows\n[parscoders] https://parscoders.com/project/service/artificial-intelligence -> +2 rows\n[parscoders] https://parscoders.com/project/service/content-creation -> +2 rows\n[karlancer] https://www.karlancer.com/search -> +23 rows\n[karlancer] https://www.karlancer.com/search?page=2 -> +24 rows\n[ponisha] https://ponisha.ir/search/projects -> +20 rows\nSaved 800 clean multi-page rows to scanner/cloud-feed.jsonl\nSupabase batch 1: HTTP 200 (100 rows)\nSupabase batch 2: HTTP 200 (100 rows)\nSupabase batch 3: HTTP 201 (100 rows)\nSupabase batch 4: HTTP 201 (100 rows)\n",
+  "note": "فید واقعی از اجرای اسکنر روی رانر گیت‌هاب؛ هیچ داده‌ی ساختگی در آن نیست."
 }
