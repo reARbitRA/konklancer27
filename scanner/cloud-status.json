@@ -1,13 +1,29 @@
 {
-  "phase": "started",
+  "phase": "finished",
+  "job_status": "success",
   "run_url": "https://github.com/reARbitRA/konklancer27/actions/runs/53262169721",
-  "started_at": "2027-01-02T06:47:39+00:00",
-  "request": {
-    "platforms": "parscoders,ponisha,karlancer",
-    "pages": 4,
-    "delay": 2,
-    "telegram": 1
+  "finished_at": "2027-01-02T06:58:38+00:00",
+  "projects_this_run": 136,
+  "by_category": {
+    "automation": 10,
+    "docs": 10,
+    "dev": 30,
+    "marketing": 13,
+    "other": 39,
+    "ai": 1,
+    "writing": 10,
+    "uiux": 3,
+    "translation": 7,
+    "audio": 2,
+    "video": 3,
+    "graphic": 7,
+    "data": 1
   },
-  "projects_in_feed": 0,
-  "note": "اسکن واقعی روی رانر گیت‌هاب؛ این فایل خودش نشان می‌دهد اجرا شروع شده است."
+  "by_source": {
+    "karlancer": 96,
+    "telegram:ponisha_ir": 20,
+    "telegram:workarc": 20
+  },
+  "diagnostics": "=== parscoders.com ===\nrobots.txt -> 000\ncurl-failed\nصفحه اصلی -> 000 (0 bytes)\ncurl-failed\nrobots (۳۰۰ کاراکتر اول):\n\nسربرگ‌ها:\n\n=== ponisha.ir ===\nrobots.txt -> 000\ncurl-failed\nصفحه اصلی -> 000 (0 bytes)\ncurl-failed\nrobots (۳۰۰ کاراکتر اول):\n\nسربرگ‌ها:\n\n=== www.karlancer.com ===\nrobots.txt -> 200\nصفحه اصلی -> 200 (294400 bytes)\ncurl-failed\nrobots (۳۰۰ کاراکتر اول):\nUser-agent: *\n\nDisallow: /panel/\nDisallow: /404\nDisallow: /500\nDisallow: /freelancer?q=*\nDisallow: /edu/search?q=*\nDisallow: /search?q=*\nDisallow: /services?q=*\nDisallow: /worksample?q=*\nDisallow: /api/file/workdiary/*\nDisallow: /external-payment/*\nDisallow: /external-charge/*\n\nAllow: /api/file*\n\n#S\nسربرگ‌ها:\nHTTP/2 200 \ncontent-type: text/html; charset=utf-8\nx-frame-options: DENY\nx-l: front\nx-xss-protection: 1; mode=block\nserver: ArvanCloud\nx-cache: BYPASS\nx-request-id: ac6d37c9cd470a416c090bd0e3f515b3\n\n=== t.me ===\nrobots.txt -> 404\nصفحه اصلی -> 302 (0 bytes)\nrobots (۳۰۰ کاراکتر اول):\n<html>\n<head><title>404 Not Found</title></head>\n<body>\n<center><h1>404 Not Found</h1></center>\n<hr><center>nginx/1.30.7</center>\n</body>\n</html>\n\nسربرگ‌ها:\nHTTP/2 302 \nserver: nginx/1.30.7\ncontent-type: text/html; charset=UTF-8\n\n[parscoders] صفحه 1 خوانده نشد — robots.txt میزبان parscoders.com خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://parscoders.com/projects\n[ponisha] صفحه 1 خوانده نشد — robots.txt میزبان ponisha.ir خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://ponisha.ir/projects\n[karlancer] صفحه 1: 24 پروژه\n[karlancer] صفحه 2: 24 پروژه\n[karlancer] صفحه 3: 24 پروژه\n[karlancer] صفحه 4: 24 پروژه\nدسته‌ها: سایر: 31 · توسعه وب، پلتفرم و نرم‌افزار: 21 · مارکتینگ، سئو و شبکه‌های اجتماعی: 9 · مستندات فنی، طرح توجیهی و اسناد: 7 · اتوماسیون، ربات و اسکرپینگ: 6 · ترجمه تخصصی و زیرنویس: 6 · کپی‌رایتینگ، محتوا و مقاله‌نویسی: 5 · رابط کاربری و طراحی سایت: 3 · گرافیک، لوگو و بروشور: 3 · صدا و گویندگی: 2 · ویدیو و انیمیشن: 2 · هوش مصنوعی، پرامپت و ورک‌فلو: 1\n96 مورد خوانده شد؛ 96 پس از فیلتر؛ 96 مورد جدید در scanner/out/projects.jsonl\n=== جمع‌بندی صفحه‌ها ===\n96\nکانال‌های فعال برای اسکن: ['ponisha_ir', 'workarc']\n@ponisha_ir: 20 پیام\n@workarc: 20 پیام\n40 مورد خوانده شد؛ 40 پس از فیلتر؛ 40 مورد جدید در scanner/out/projects.jsonl\n[parscoders] ذخیره نشد — robots.txt میزبان parscoders.com خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://parscoders.com/project/only-available\n[ponisha] ذخیره نشد — robots.txt میزبان ponisha.ir خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://ponisha.ir/search/projects\n[project-only-available] ذخیره نشد — robots.txt میزبان parscoders.com خوانده نشد (خطای شبکه یا بی‌دسترسی)؛ طبق RFC 9309 این میزبان محافظه‌کارانه کنار گذاشته شد: https://parscoders.com/project/only-available\n[karlancer] ذخیره شد: karlancer.html.gz (513501 کاراکتر → 38775 بایت فشرده)\n[telegram-ponisha_ir] ذخیره شد: telegram-ponisha_ir.html.gz (126809 کاراکتر → 20457 بایت فشرده)\n[telegram-workarc] ذخیره شد: telegram-workarc.html.gz (132677 کاراکتر → 18965 بایت فشرده)\n[telegram-freelancer_projects] ذخیره شد: telegram-freelancer_projects.html.gz (102541 کاراکتر → 10518 بایت فشرده)\n4 نمونه ذخیره شد. فهرست: scanner/out/live-captures/manifest.json\n[tg:ponisha_ir p1] +20 rows (before=27135)\n[tg:ponisha_ir p2] +20 rows (before=27115)\n[tg:ponisha_ir p3] +20 rows (before=27095)\n[tg:ponisha_ir p4] +20 rows (before=27075)\n[tg:ponisha_ir p5] +20 rows (before=27055)\n[tg:ponisha_ir p6] +20 rows (before=27035)\n[tg:workarc p1] +19 rows (before=317)\n[tg:workarc p2] +12 rows (before=289)\n[parscoders] https://parscoders.com/project/only-available error: timed out\n[parscoders] https://parscoders.com/project/only-available?page=2 error: timed out\n[parscoders] https://parscoders.com/project/only-available?page=3 error: timed out\n[parscoders] https://parscoders.com/project/only-available?page=4 error: timed out\n[parscoders] https://parscoders.com/project/service/programming error: timed out\n[parscoders] https://parscoders.com/project/service/artificial-intelligence error: timed out\n[parscoders] https://parscoders.com/project/service/content-creation error: timed out\n[karlancer] https://www.karlancer.com/search -> +23 rows\n[karlancer] https://www.karlancer.com/search?page=2 -> +24 rows\n[ponisha] https://ponisha.ir/search/projects error: timed out\nSaved 800 clean multi-page rows to scanner/cloud-feed.jsonl\nSupabase batch 1: HTTP 200 (100 rows)\nSupabase batch 2: HTTP 200 (100 rows)\nSupabase batch 3: HTTP 200 (100 rows)\nSupabase batch 4: HTTP 201 (100 rows)\n",
+  "note": "فید واقعی از اجرای اسکنر روی رانر گیت‌هاب؛ هیچ داده‌ی ساختگی در آن نیست."
 }
